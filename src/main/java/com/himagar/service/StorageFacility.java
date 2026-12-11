@@ -13,9 +13,11 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -67,23 +69,40 @@ public class StorageFacility {
 
     // ------------------------------------------------------------- commands
 
-    /** Stores a new lot. Each problem has its own exception type. */
+    /** Stores one new lot. Each problem has its own exception type. */
     public void checkIn(StoredCrop lot)
             throws DuplicateLotException, CapacityExceededException, StorageException {
         if (lot == null) {
             throw new IllegalArgumentException("Nothing to store.");
         }
-        if (lots.contains(lot)) { // uses StoredCrop.equals()
-            throw new DuplicateLotException(lot.getLotId());
+        checkIn(List.of(lot));
+    }
+
+    /**
+     * OVERLOADED: stores several lots together (one farmer, many crops).
+     * ALL OR NOTHING: every lot is checked first; if one fails, none is stored.
+     */
+    public void checkIn(List<StoredCrop> newLots)
+            throws DuplicateLotException, CapacityExceededException, StorageException {
+        if (newLots == null || newLots.isEmpty()) {
+            throw new IllegalArgumentException("Nothing to store.");
         }
-        if (lot.getWeightKg() > getFreeSpaceKg()) {
-            throw new CapacityExceededException(getFreeSpaceKg(), lot.getWeightKg());
+        Set<StoredCrop> seen = new HashSet<>(); // uses equals() + hashCode()
+        double totalKg = 0;
+        for (StoredCrop lot : newLots) {
+            if (lots.contains(lot) || !seen.add(lot)) {
+                throw new DuplicateLotException(lot.getLotId());
+            }
+            totalKg += lot.getWeightKg();
         }
-        lots.add(lot);
+        if (totalKg > getFreeSpaceKg()) {
+            throw new CapacityExceededException(getFreeSpaceKg(), totalKg);
+        }
+        lots.addAll(newLots);
         try {
             repository.saveAll(lots);
         } catch (StorageException e) {
-            lots.remove(lots.size() - 1); // undo, so memory matches the file
+            lots.subList(lots.size() - newLots.size(), lots.size()).clear(); // undo all
             throw e;
         }
     }
@@ -99,18 +118,26 @@ public class StorageFacility {
 
     /** METHOD OVERLOADING: same name, different parameter type (compile-time polymorphism). */
     public StoredCrop checkOut(StoredCrop lot) throws LotNotFoundException, StorageException {
-        int index = lots.indexOf(lot);
-        if (index < 0) {
-            throw new LotNotFoundException(lot.getLotId());
+        return checkOut(List.of(lot)).get(0);
+    }
+
+    /** OVERLOADED: gives back several lots together, all or nothing. */
+    public List<StoredCrop> checkOut(List<StoredCrop> toRemove) throws LotNotFoundException, StorageException {
+        for (StoredCrop lot : toRemove) {
+            if (!lots.contains(lot)) {
+                throw new LotNotFoundException(lot.getLotId());
+            }
         }
-        lots.remove(index);
+        List<StoredCrop> before = new ArrayList<>(lots);
+        lots.removeAll(toRemove);
         try {
             repository.saveAll(lots);
         } catch (StorageException e) {
-            lots.add(index, lot); // undo
+            lots.clear();
+            lots.addAll(before); // undo
             throw e;
         }
-        return lot;
+        return new ArrayList<>(toRemove);
     }
 
     // -------------------------------------------------------------- queries
@@ -159,6 +186,24 @@ public class StorageFacility {
             }
         }
         return ID_PREFIX + (highest + 1);
+    }
+
+    /** Several new IDs in a row, e.g. B-104, B-105, B-106 for a farmer with three crops. */
+    public List<String> nextLotIds(int count) {
+        int first = Integer.parseInt(nextLotId().substring(ID_PREFIX.length()));
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            ids.add(ID_PREFIX + (first + i));
+        }
+        return ids;
+    }
+
+    /** Every lot of the same farmer (matched by phone number), in ID order. */
+    public List<StoredCrop> findByFarmer(String phone) {
+        return lots.stream()
+                .filter(lot -> lot.getPhone().equals(phone))
+                .sorted()
+                .collect(Collectors.toList());
     }
 
     /** Read-only copy, so outside code cannot change the real list (encapsulation). */

@@ -1,5 +1,5 @@
 // Caches the app so it opens without internet after the first visit.
-const CACHE = 'himagar-v2';
+const CACHE = 'himagar-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

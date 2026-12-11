@@ -42,6 +42,8 @@ Data is saved in your own browser. Use **⬇ CSV** to download a copy.
 | Feature | Details |
 |---|---|
 | Crop check-in | Potato at **6.00 BDT/kg**, other crops (onion, carrot, tomato…) at **7.50 BDT/kg** |
+| Many crops at once | Enter the farmer once, add as many crops as needed, and store them together; each crop gets its own lot ID |
+| Farmer check-out | Give back all of one farmer's lots together, with one combined receipt and totals |
 | Auto Lot ID | `B-101`, `B-102`, `B-103` … generated automatically |
 | Input validation | Rejects empty names, invalid phone numbers and zero/negative weight |
 | Capacity limit | 10,000 kg facility, with a live progress bar of space used |
@@ -85,6 +87,7 @@ src/main/java/com/himagar/
 ├── model/
 │   ├── Billable.java              interface: anything that has rent
 │   ├── StoredCrop.java            abstract base class for every crop lot
+│   ├── CropEntry.java             record: one crop before it gets a lot ID (factory method)
 │   ├── PotatoLot.java             potato lot (6.00 BDT/kg)
 │   └── VegetableLot.java          other crop lot (7.50 BDT/kg)
 ├── exception/
@@ -137,6 +140,8 @@ docs/
 | **File I/O** | `CsvRepository` (BufferedReader/Writer), receipt saved as `.txt` |
 | **GUI & events** | Swing, lambdas, anonymous `DocumentListener`, nested `LotTableModel extends AbstractTableModel` |
 | **Internationalization (i18n)** | `Messages` loads `messages.properties` or `messages_bn.properties` with `ResourceBundle` + `Locale`; the choice is saved with `java.util.prefs.Preferences` |
+| **Records & factory method** | `CropEntry` is a Java `record` with a compact constructor; `toLot()` builds a `PotatoLot` or `VegetableLot` |
+| **All-or-nothing updates** | `checkIn(List)` and `checkOut(List)` check every lot first and undo everything if saving fails |
 | **Composition / loose coupling** | `StorageFacility` *has-a* `Repository<StoredCrop>`, injected through the constructor |
 
 ---

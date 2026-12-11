@@ -68,6 +68,13 @@
   .rentpreview { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 20px; }
   .err { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 18px; }
   #storeBtn { width: 100%; margin-top: 12px; }
+  #addCropBtn { width: 100%; margin-top: 10px; }
+  .sub { font-size: 14px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .pending { list-style: none; margin: 10px 0 0; padding: 0; }
+  .pending li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .pending li button { min-height: 30px; padding: 2px 10px; color: var(--danger); }
+  .footbtns { display: flex; flex-wrap: wrap; gap: 8px; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .toolbar input { flex: 1 1 220px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -133,6 +140,11 @@
       <h2 id="ciTitle" data-i18n="checkIn">Farmer Check-In</h2>
       <div class="nextid"><span data-i18n="nextId">Next Lot ID:</span> <span id="nextId">B-101</span></div>
       <form id="form" novalidate>
+        <label for="farmer" data-i18n="farmerName">Farmer name</label>
+        <input id="farmer" autocomplete="off">
+        <label for="phone" data-i18n="phone">Phone</label>
+        <input id="phone" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="off">
+        <h3 class="sub" data-i18n="cropsTitle">Crops of this farmer</h3>
         <label data-i18n="cropType">Crop type</label>
         <div class="seg" role="radiogroup">
           <button type="button" class="on" data-type="POTATO" role="radio" aria-checked="true" data-i18n="potatoBtn">Potato · 6.00/kg</button>
@@ -140,15 +152,14 @@
         </div>
         <label for="crop" data-i18n="cropName">Crop name</label>
         <input id="crop" data-i18n-ph="cropHint" placeholder="Onion, Carrot, Tomato…" disabled autocomplete="off">
-        <label for="farmer" data-i18n="farmerName">Farmer name</label>
-        <input id="farmer" autocomplete="off">
-        <label for="phone" data-i18n="phone">Phone</label>
-        <input id="phone" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="off">
         <label for="weight" data-i18n="weight">Weight (kg)</label>
         <input id="weight" inputmode="decimal" data-i18n-ph="weightHint" placeholder="e.g. 500" autocomplete="off">
         <div class="rentpreview" id="preview"></div>
+        <button type="button" id="addCropBtn" data-i18n="addCrop">+ Add Crop</button>
+        <ul class="pending" id="pending"></ul>
+        <div class="rentpreview" id="summary"></div>
         <div class="err" id="err" role="alert"></div>
-        <button type="submit" class="primary" id="storeBtn" data-i18n="store">Store Crop Lot</button>
+        <button type="submit" class="primary" id="storeBtn" data-i18n="storeAll">Store All Crops</button>
       </form>
     </section>
 
@@ -170,7 +181,10 @@
       <div class="cards" id="cards"></div>
       <div class="foot">
         <span><span data-i18n="lots">Lots:</span> <b id="lotCount">0</b> &nbsp;|&nbsp; <span data-i18n="rentDue">Total rent due:</span> <b id="rentDue">0.00</b></span>
-        <button id="checkoutBtn" class="primary" data-i18n="checkout">Check-Out Selected Lot</button>
+        <span class="footbtns">
+          <button id="checkoutFarmerBtn" data-i18n="checkoutFarmer">Check-Out All of This Farmer</button>
+          <button id="checkoutBtn" class="primary" data-i18n="checkout">Check-Out Selected Lot</button>
+        </span>
       </div>
     </section>
   </div>
@@ -224,7 +238,10 @@
       title: 'Himagar Cold Storage Manager', subtitle: 'Farmer crop inventory & rent system (BDT)',
       storageUsed: 'Storage used', checkIn: 'Farmer Check-In', nextId: 'Next Lot ID:', cropType: 'Crop type',
       potatoBtn: 'Potato · 6.00/kg', otherBtn: 'Other · 7.50/kg', cropName: 'Crop name', cropHint: 'Onion, Carrot, Tomato…',
-      farmerName: 'Farmer name', phone: 'Phone', weight: 'Weight (kg)', weightHint: 'e.g. 500', store: 'Store Crop Lot',
+      farmerName: 'Farmer name', phone: 'Phone', weight: 'Weight (kg)', weightHint: 'e.g. 500', storeAll: 'Store All Crops', cropsTitle: 'Crops of this farmer', addCrop: '+ Add Crop', remove: 'Remove',
+      summary: '{0} crop(s) · {1} · rent {2}', noCrops: 'No crops added yet. Fill in a crop and press Add.', errNoCrops: 'Add at least one crop first.',
+      storedMany: 'Stored {0} crop(s) for {1} — {2}', checkoutFarmer: 'Check-Out All of This Farmer',
+      confirmFarmer: 'Check out all {0} lot(s) of {1} ({2})? Total rent {3}.', rItems: 'Crops', rTotalWeight: 'TOTAL WEIGHT',
       inventory: 'Stored Inventory', searchHint: 'Search farmer, lot ID, phone or crop', csvTitle: 'Download all lots as a CSV file',
       colId: 'Lot ID', colCrop: 'Crop', colFarmer: 'Farmer', colPhone: 'Phone', colWeight: 'Weight (kg)', colSacks: 'Sacks',
       colRent: 'Rent (BDT)', colDate: 'Stored on', lots: 'Lots:', rentDue: 'Total rent due:', checkout: 'Check-Out Selected Lot',
@@ -249,7 +266,10 @@
       title: 'হিমাগার কোল্ড স্টোরেজ ম্যানেজার', subtitle: 'কৃষকের ফসল মজুত ও ভাড়ার হিসাব (টাকা)',
       storageUsed: 'ব্যবহৃত জায়গা', checkIn: 'কৃষকের ফসল জমা', nextId: 'পরের লট আইডি:', cropType: 'ফসলের ধরন',
       potatoBtn: 'আলু · ৬.০০/কেজি', otherBtn: 'অন্য ফসল · ৭.৫০/কেজি', cropName: 'ফসলের নাম', cropHint: 'পেঁয়াজ, গাজর, টমেটো…',
-      farmerName: 'কৃষকের নাম', phone: 'ফোন', weight: 'ওজন (কেজি)', weightHint: 'যেমন 500', store: 'ফসল জমা রাখুন',
+      farmerName: 'কৃষকের নাম', phone: 'ফোন', weight: 'ওজন (কেজি)', weightHint: 'যেমন 500', storeAll: 'সব ফসল জমা রাখুন', cropsTitle: 'এই কৃষকের ফসল', addCrop: '+ ফসল যোগ করুন', remove: 'বাদ দিন',
+      summary: '{0} টি ফসল · {1} · ভাড়া {2}', noCrops: 'এখনো কোনো ফসল যোগ হয়নি। ফসলের তথ্য দিয়ে যোগ করুন চাপুন।', errNoCrops: 'আগে অন্তত একটি ফসল যোগ করুন।',
+      storedMany: '{1}-এর {0} টি ফসল জমা হয়েছে — {2}', checkoutFarmer: 'এই কৃষকের সব লট ফেরত দিন',
+      confirmFarmer: '{1} ({2})-এর সব {0} টি লট ফেরত দেবেন? মোট ভাড়া {3}।', rItems: 'ফসলসমূহ', rTotalWeight: 'মোট ওজন',
       inventory: 'মজুত তালিকা', searchHint: 'কৃষক, লট আইডি, ফোন বা ফসল খুঁজুন', csvTitle: 'সব লট CSV ফাইলে নামান',
       colId: 'লট আইডি', colCrop: 'ফসল', colFarmer: 'কৃষক', colPhone: 'ফোন', colWeight: 'ওজন (কেজি)', colSacks: 'বস্তা',
       colRent: 'ভাড়া (টাকা)', colDate: 'জমার তারিখ', lots: 'লট:', rentDue: 'মোট বকেয়া ভাড়া:', checkout: 'নির্বাচিত লট ফেরত দিন',
@@ -299,6 +319,8 @@
   let lots = loadLots();
   let selectedId = null;
   let cropType = 'POTATO';
+  let pending = [];          // crops added for the current farmer, not stored yet
+  let toCheckOut = [];       // lots waiting for the confirm dialog
 
   const usedKg = () => lots.reduce((s, l) => s + l.weight, 0);
   const nextId = () => {
@@ -306,17 +328,19 @@
     for (const l of lots) { const m = /^B-(\d+)$/i.exec(l.id); if (m) hi = Math.max(hi, +m[1]); }
     return 'B-' + (hi + 1);
   };
+  const nextIds = n => { const first = +nextId().slice(2); return Array.from({ length: n }, (_, i) => 'B-' + (first + i)); };
 
-  function validate(f) {
+  function validateFarmer(f) {
     if (!f.farmer) return t('errFarmer');
     if (!f.phone) return t('errPhoneEmpty');
     if (!/^[0-9+\- ]{6,20}$/.test(f.phone)) return t('errPhone');
+    return '';
+  }
+  function validateCrop(f) {
     if (f.type === 'VEGETABLE' && !f.crop) return t('errCrop');
     if (!f.weightText) return t('errWeightEmpty');
     if (!/^\d+(\.\d+)?$/.test(f.weightText)) return t('errWeightNum');
     if (f.weight <= 0) return t('errWeightPos');
-    const free = CAPACITY_KG - usedKg();
-    if (f.weight > free) return t('errSpace', fmt(free), fmt(f.weight));
     return '';
   }
 
@@ -344,6 +368,32 @@
     const w = parseFloat($('weight').value);
     $('preview').textContent = w > 0 ? t('preview', Math.ceil(w / KG_PER_SACK), money(w * RATES[cropType])) : '';
   }
+
+  const pendingLabel = c => c.type === 'POTATO' ? t('potato') : c.crop;
+  function renderPending() {
+    $('pending').innerHTML = pending.map((c, i) => `
+      <li><span>${esc(pendingLabel(c))} · ${esc(t('kg', fmt(c.weight)))} · ${esc(money(c.weight * RATES[c.type]))}</span>
+      <button type="button" data-i="${i}">${esc(t('remove'))}</button></li>`).join('');
+    const kg = pending.reduce((s, c) => s + c.weight, 0), r = pending.reduce((s, c) => s + c.weight * RATES[c.type], 0);
+    $('summary').textContent = pending.length ? t('summary', pending.length, t('kg', fmt(kg)), money(r)) : t('noCrops');
+  }
+  function addCrop() {
+    const f = readForm();
+    const problem = validateCrop(f);
+    $('err').textContent = problem;
+    if (problem) return false;
+    pending.push({ type: f.type, crop: f.type === 'VEGETABLE' ? f.crop : '', weight: f.weight });
+    $('weight').value = ''; $('crop').value = '';
+    updatePreview(); renderPending();
+    (cropType === 'VEGETABLE' ? $('crop') : $('weight')).focus();
+    return true;
+  }
+  $('addCropBtn').addEventListener('click', addCrop);
+  $('weight').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCrop(); } });
+  $('pending').addEventListener('click', e => {
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    pending.splice(+b.dataset.i, 1); renderPending();
+  });
 
   function render() {
     const q = $('search').value.trim().toLowerCase();
@@ -394,6 +444,7 @@
     $('themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? t('light') : t('dark');
     $('err').textContent = '';
     updatePreview();
+    renderPending();
     render();
   }
   $('langBtn').addEventListener('click', () => {
@@ -418,16 +469,21 @@
   $('form').addEventListener('submit', e => {
     e.preventDefault();
     const f = readForm();
-    const problem = validate(f);
+    let problem = validateFarmer(f);
     $('err').textContent = problem;
     if (problem) return;
-    const lot = { id: nextId(), type: f.type, crop: f.type === 'VEGETABLE' ? f.crop : '', farmer: f.farmer, phone: f.phone, weight: f.weight, date: today() };
-    lots.push(lot);
+    if (f.weightText && !addCrop()) return;           // a crop typed but not added yet
+    if (!pending.length) { $('err').textContent = t('errNoCrops'); return; }
+    const totalKg = pending.reduce((s, c) => s + c.weight, 0), free = CAPACITY_KG - usedKg();
+    if (totalKg > free) { $('err').textContent = t('errSpace', fmt(free), fmt(totalKg)); return; }   // all or nothing
+    const ids = nextIds(pending.length);
+    const added = pending.map((c, i) => ({ id: ids[i], type: c.type, crop: c.crop, farmer: f.farmer, phone: f.phone, weight: c.weight, date: today() }));
+    lots.push(...added);
     saveLots();
+    pending = [];
     ['farmer', 'phone', 'weight', 'crop'].forEach(id => $(id).value = '');
-    updatePreview();
-    render();
-    toast(t('stored', label(lot), lot.farmer, lot.id, money(rent(lot))));
+    updatePreview(); renderPending(); render();
+    toast(t('storedMany', added.length, f.farmer, ids.join(', ')));
     $('farmer').focus();
   });
 
@@ -444,29 +500,51 @@
   $('checkoutBtn').addEventListener('click', () => {
     const lot = lots.find(l => l.id === selectedId);
     if (!lot) { toast(t('selectFirst')); return; }
+    toCheckOut = [lot];
     $('confirmText').textContent = t('confirm', lot.id, label(lot), lot.farmer);
+    $('confirmDlg').showModal();
+  });
+  $('checkoutFarmerBtn').addEventListener('click', () => {
+    const lot = lots.find(l => l.id === selectedId);
+    if (!lot) { toast(t('selectFirst')); return; }
+    toCheckOut = lots.filter(l => l.phone === lot.phone);
+    $('confirmText').textContent = t('confirmFarmer', toCheckOut.length, lot.farmer, lot.phone,
+      money(toCheckOut.reduce((s, l) => s + rent(l), 0)));
     $('confirmDlg').showModal();
   });
   $('confirmNo').addEventListener('click', () => $('confirmDlg').close());
   $('confirmYes').addEventListener('click', () => {
     $('confirmDlg').close();
-    const i = lots.findIndex(l => l.id === selectedId);
-    if (i < 0) return;
-    const [lot] = lots.splice(i, 1);
+    const gone = toCheckOut.filter(l => lots.includes(l));
+    if (!gone.length) return;
+    lots = lots.filter(l => !gone.includes(l));
     saveLots();
-    selectedId = null;
+    selectedId = null; toCheckOut = [];
     render();
-    const line = '-'.repeat(34);
-    const row = (k, v) => lang === 'bn' ? `${t(k)}: ${v}` : `${t(k).padEnd(13)}: ${v}`;
-    $('receiptText').textContent = [
-      '    ' + t('rHead1'), '      ' + t('rHead2'), line,
-      row('rLot', lot.id), row('rFarmer', lot.farmer), row('rPhone', lot.phone),
-      row('rCrop', label(lot)), row('rStored', lot.date), row('rOut', today()), line,
-      row('rWeight', t('kg', fmt(lot.weight))), row('rSacks', sacks(lot)), row('rRate', t('rate', fmt(RATES[lot.type]))), line,
-      row('rTotal', money(rent(lot))), line, '   ' + t('rThanks')
-    ].join('\n');
+    $('receiptText').textContent = receipt(gone);
     $('receiptDlg').showModal();
   });
+
+  function receipt(gone) {
+    const line = '-'.repeat(34);
+    const row = (k, v) => lang === 'bn' ? `${t(k)}: ${v}` : `${t(k).padEnd(13)}: ${v}`;
+    const head = ['    ' + t('rHead1'), '      ' + t('rHead2'), line];
+    if (gone.length === 1) {
+      const lot = gone[0];
+      return head.concat([
+        row('rLot', lot.id), row('rFarmer', lot.farmer), row('rPhone', lot.phone),
+        row('rCrop', label(lot)), row('rStored', lot.date), row('rOut', today()), line,
+        row('rWeight', t('kg', fmt(lot.weight))), row('rSacks', sacks(lot)), row('rRate', t('rate', fmt(RATES[lot.type]))), line,
+        row('rTotal', money(rent(lot))), line, '   ' + t('rThanks')
+      ]).join('\n');
+    }
+    const items = gone.flatMap(l => [`${l.id}  ${label(l)}  (${l.date})`,
+      `    ${t('kg', fmt(l.weight))} · ${sacks(l)} ${t('sacksUnit')} · ${t('rate', fmt(RATES[l.type]))} · ${money(rent(l))}`]);
+    return head.concat([row('rFarmer', gone[0].farmer), row('rPhone', gone[0].phone), row('rOut', today()), line,
+      t('rItems') + ':'], items, [line,
+      row('rTotalWeight', t('kg', fmt(gone.reduce((s, l) => s + l.weight, 0)))),
+      row('rTotal', money(gone.reduce((s, l) => s + rent(l), 0))), line, '   ' + t('rThanks')]).join('\n');
+  }
   $('receiptClose').addEventListener('click', () => $('receiptDlg').close());
   $('printBtn').addEventListener('click', () => window.print());
 

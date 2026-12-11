@@ -3,6 +3,7 @@ package com.himagar;
 import com.himagar.exception.CapacityExceededException;
 import com.himagar.exception.DuplicateLotException;
 import com.himagar.exception.LotNotFoundException;
+import com.himagar.model.CropEntry;
 import com.himagar.model.PotatoLot;
 import com.himagar.model.StoredCrop;
 import com.himagar.model.VegetableLot;
@@ -141,5 +142,47 @@ class StorageFacilityTest {
         StorageFacility third = new StorageFacility(10_000, file);
         assertEquals(2, third.getAllLots().size());
         assertEquals(1, third.getSkippedOnLoad());
+    }
+
+    @Test
+    void oneFarmerManyCropsAllOrNothing() throws Exception {
+        StorageFacility f = newFacility(1_000);
+        List<String> ids = f.nextLotIds(3);
+        assertEquals("B-101", ids.get(0));
+        assertEquals("B-103", ids.get(2));
+
+        List<StoredCrop> crops = List.of(
+                new CropEntry(true, "", 300).toLot(ids.get(0), "Rahim", "01711111111", DAY),
+                new CropEntry(false, "Onion", 200).toLot(ids.get(1), "Rahim", "01711111111", DAY),
+                new CropEntry(false, "Carrot", 100).toLot(ids.get(2), "Rahim", "01711111111", DAY));
+        f.checkIn(crops);
+        assertEquals(3, f.getLotCount());
+        assertEquals(300 * 6 + 200 * 7.5 + 100 * 7.5, f.getTotalRentDue(), 0.001);
+        assertEquals(3, f.findByFarmer("01711111111").size());
+
+        // 500 kg would fit alone, but together with 300 kg it does not: nothing is stored
+        List<StoredCrop> tooMuch = List.of(
+                new PotatoLot("B-104", "Karim", "01822222222", 300, DAY),
+                new PotatoLot("B-105", "Karim", "01822222222", 200, DAY));
+        assertThrows(CapacityExceededException.class, () -> f.checkIn(tooMuch));
+        assertEquals(3, f.getLotCount());
+
+        // the same ID twice in one list is a duplicate
+        assertThrows(DuplicateLotException.class, () -> f.checkIn(List.of(
+                new PotatoLot("B-106", "Nur", "01933333333", 10, DAY),
+                new PotatoLot("B-106", "Nur", "01933333333", 10, DAY))));
+
+        List<StoredCrop> back = f.checkOut(f.findByFarmer("01711111111"));
+        assertEquals(3, back.size());
+        assertEquals(0, f.getLotCount());
+    }
+
+    @Test
+    void cropEntryValidatesAndPicksTheRightClass() {
+        assertThrows(IllegalArgumentException.class, () -> new CropEntry(false, " ", 10));
+        assertThrows(IllegalArgumentException.class, () -> new CropEntry(true, "", 0));
+        assertTrue(new CropEntry(true, "", 10).toLot("B-1", "A", "0171111111", DAY) instanceof PotatoLot);
+        assertTrue(new CropEntry(false, "Onion", 10).toLot("B-2", "A", "0171111111", DAY) instanceof VegetableLot);
+        assertEquals(75.0, new CropEntry(false, "Onion", 10).rent(), 0.001);
     }
 }

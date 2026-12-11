@@ -4,6 +4,7 @@ import com.himagar.exception.CapacityExceededException;
 import com.himagar.exception.DuplicateLotException;
 import com.himagar.exception.StorageException;
 import com.himagar.i18n.Messages;
+import com.himagar.model.CropEntry;
 import com.himagar.model.PotatoLot;
 import com.himagar.model.StoredCrop;
 import com.himagar.model.VegetableLot;
@@ -16,7 +17,9 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.DefaultListModel;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
@@ -81,6 +84,9 @@ public class HimagarApp extends JFrame {
     private final JTextField phoneField = new JTextField(16);
     private final JTextField weightField = new JTextField(16);
     private final JLabel previewLabel = new JLabel(" ");
+    private final List<CropEntry> pendingCrops = new ArrayList<>();
+    private final DefaultListModel<String> pendingModel = new DefaultListModel<>();
+    private final JList<String> pendingList = new JList<>(pendingModel);
 
     // inventory
     private final JTextField searchField = new JTextField(18);
@@ -117,6 +123,7 @@ public class HimagarApp extends JFrame {
         setContentPane(root);
 
         refresh();
+        updateSummary();
         pack();
         setLocationRelativeTo(null);
     }
@@ -197,42 +204,68 @@ public class HimagarApp extends JFrame {
         form.add(nextIdLabel, g);
         g.gridwidth = 1;
 
-        addRow(form, g, 1, Messages.get("form.cropType"), typeBox);
-        addRow(form, g, 2, Messages.get("form.cropName"), cropNameField);
-        addRow(form, g, 3, Messages.get("form.farmer"), farmerField);
-        addRow(form, g, 4, Messages.get("form.phone"), phoneField);
-        addRow(form, g, 5, Messages.get("form.weight"), weightField);
+        addRow(form, g, 1, Messages.get("form.farmer"), farmerField);
+        addRow(form, g, 2, Messages.get("form.phone"), phoneField);
+
+        JLabel cropsTitle = new JLabel(Messages.get("form.crops"));
+        cropsTitle.setFont(cropsTitle.getFont().deriveFont(Font.BOLD));
+        g.gridx = 0; g.gridy = 3; g.gridwidth = 2;
+        g.insets = new Insets(12, 4, 2, 4);
+        form.add(cropsTitle, g);
+        g.insets = new Insets(5, 4, 5, 4);
+        g.gridwidth = 1;
+
+        addRow(form, g, 4, Messages.get("form.cropType"), typeBox);
+        addRow(form, g, 5, Messages.get("form.cropName"), cropNameField);
+        addRow(form, g, 6, Messages.get("form.weight"), weightField);
 
         cropNameField.putClientProperty("JTextField.placeholderText", Messages.get("form.cropHint"));
         phoneField.putClientProperty("JTextField.placeholderText", "01XXXXXXXXX");
         weightField.putClientProperty("JTextField.placeholderText", Messages.get("form.weightHint"));
-        typeBox.addActionListener(e -> {
-            updateCropNameField();
-            updatePreview();
-        });
-        weightField.getDocument().addDocumentListener(onChange(this::updatePreview));
+        typeBox.addActionListener(e -> updateCropNameField());
+        weightField.addActionListener(e -> addCrop());   // Enter in the weight box adds the crop
+        cropNameField.addActionListener(e -> weightField.requestFocus());
         updateCropNameField();
 
+        JButton addButton = new JButton(Messages.get("form.addCrop"));
+        addButton.addActionListener(e -> addCrop());
+        g.gridx = 0; g.gridy = 7; g.gridwidth = 2;
+        form.add(addButton, g);
+
+        pendingList.setVisibleRowCount(4);
+        JScrollPane listPane = new JScrollPane(pendingList);
+        listPane.setPreferredSize(new Dimension(300, 110));
+        listPane.setMinimumSize(new Dimension(200, 90)); // GridBag shrinks to this when space is short
+        listPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        g.gridy = 8;
+        g.weighty = 1;                       // the list takes the spare height
+        g.fill = GridBagConstraints.BOTH;
+        form.add(listPane, g);
+        g.weighty = 0;
+        g.fill = GridBagConstraints.HORIZONTAL;
+
         previewLabel.setForeground(mutedColor());
-        g.gridx = 0; g.gridy = 6; g.gridwidth = 2;
+        g.gridy = 9;
         form.add(previewLabel, g);
 
-        JButton storeButton = new JButton(Messages.get("form.store"));
-        storeButton.setFont(storeButton.getFont().deriveFont(Font.BOLD));
-        storeButton.addActionListener(e -> handleCheckIn());
-        getRootPane().setDefaultButton(storeButton); // Enter key stores
-        g.gridy = 7;
-        g.insets = new Insets(12, 4, 4, 4);
-        form.add(storeButton, g);
-
+        JButton removeButton = new JButton(Messages.get("form.removeCrop"));
+        removeButton.addActionListener(e -> removeCrop());
         JButton clearButton = new JButton(Messages.get("form.clear"));
         clearButton.addActionListener(e -> clearForm());
-        g.gridy = 8;
-        g.insets = new Insets(2, 4, 4, 4);
-        form.add(clearButton, g);
+        JPanel smallButtons = new JPanel(new GridLayout(1, 2, 6, 0));
+        smallButtons.add(removeButton);
+        smallButtons.add(clearButton);
+        g.gridy = 10;
+        form.add(smallButtons, g);
 
-        g.gridy = 9; g.weighty = 1;
-        form.add(Box.createVerticalGlue(), g);
+        JButton storeButton = new JButton(Messages.get("form.storeAll"));
+        storeButton.setFont(storeButton.getFont().deriveFont(Font.BOLD));
+        storeButton.addActionListener(e -> handleCheckIn());
+        getRootPane().setDefaultButton(storeButton);
+        g.gridy = 11;
+        g.insets = new Insets(10, 4, 4, 4);
+        form.add(storeButton, g);
+
         form.setPreferredSize(new Dimension(340, 10));
         return form;
     }
@@ -283,11 +316,14 @@ public class HimagarApp extends JFrame {
 
         JButton reportButton = new JButton(Messages.get("btn.report"));
         reportButton.addActionListener(e -> showReport());
+        JButton checkOutFarmerButton = new JButton(Messages.get("btn.checkoutFarmer"));
+        checkOutFarmerButton.addActionListener(e -> handleCheckOutFarmer());
         JButton checkOutButton = new JButton(Messages.get("btn.checkout"));
         checkOutButton.setFont(checkOutButton.getFont().deriveFont(Font.BOLD));
         checkOutButton.addActionListener(e -> handleCheckOut());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         actions.add(reportButton);
+        actions.add(checkOutFarmerButton);
         actions.add(checkOutButton);
 
         panel.add(tools, BorderLayout.NORTH);
@@ -319,19 +355,62 @@ public class HimagarApp extends JFrame {
         }
     }
 
-    private void updatePreview() {
+    /** Shows how many crops are in the list, their total weight and total rent. */
+    private void updateSummary() {
+        pendingModel.clear();
+        for (CropEntry c : pendingCrops) {
+            pendingModel.addElement(Format.crop(c.cropName()) + " · " + Format.kg(c.weightKg())
+                    + " · " + Format.money(c.rent()));
+        }
+        if (pendingCrops.isEmpty()) {
+            previewLabel.setText(Messages.get("form.noCrops"));
+            return;
+        }
+        double kg = pendingCrops.stream().mapToDouble(CropEntry::weightKg).sum();
+        double rent = pendingCrops.stream().mapToDouble(CropEntry::rent).sum();
+        previewLabel.setText(Messages.get("form.summary", pendingCrops.size(), Format.kg(kg), Format.money(rent)));
+    }
+
+    /** Reads the crop boxes and adds one crop to the list. Returns false if something is wrong. */
+    private boolean addCrop() {
+        if (!potatoSelected() && cropNameField.getText().isBlank()) {
+            showError(Messages.get("err.cropEmpty"));
+            cropNameField.requestFocus();
+            return false;
+        }
+        double weight;
         try {
-            double w = Double.parseDouble(weightField.getText().trim());
-            double rate = potatoSelected() ? PotatoLot.RATE : VegetableLot.RATE;
-            int sacks = (int) Math.ceil(w / StoredCrop.KG_PER_SACK);
-            previewLabel.setText(w > 0 ? Messages.get("form.preview", sacks, Format.money(w * rate)) : " ");
-        } catch (NumberFormatException e) {
-            previewLabel.setText(" ");
+            weight = Double.parseDouble(weightField.getText().trim());
+        } catch (NumberFormatException ex) {
+            showError(Messages.get("err.weightNumber"));
+            weightField.requestFocus();
+            return false;
+        }
+        if (weight <= 0) {
+            showError(Messages.get("err.weightPositive"));
+            return false;
+        }
+        pendingCrops.add(new CropEntry(potatoSelected(), cropNameField.getText(), weight));
+        weightField.setText("");
+        cropNameField.setText("");
+        updateSummary();
+        (potatoSelected() ? weightField : cropNameField).requestFocus();
+        return true;
+    }
+
+    private void removeCrop() {
+        int i = pendingList.getSelectedIndex();
+        if (i < 0 && !pendingCrops.isEmpty()) {
+            i = pendingCrops.size() - 1; // nothing selected: remove the last one
+        }
+        if (i >= 0) {
+            pendingCrops.remove(i);
+            updateSummary();
         }
     }
 
-    /** Checks the form first, so the error message is in the chosen language. */
-    private String checkForm() {
+    /** Checks the farmer boxes first, so the error message is in the chosen language. */
+    private String checkFarmer() {
         if (farmerField.getText().isBlank()) {
             return Messages.get("err.farmerEmpty");
         }
@@ -342,47 +421,45 @@ public class HimagarApp extends JFrame {
         if (!phone.matches("[0-9+\\- ]{6,20}")) {
             return Messages.get("err.phoneFormat");
         }
-        if (!potatoSelected() && cropNameField.getText().isBlank()) {
-            return Messages.get("err.cropEmpty");
-        }
         return null;
     }
 
+    /** Stores every crop in the list for this farmer, each as its own lot, all at once. */
     private void handleCheckIn() {
-        String problem = checkForm();
+        String problem = checkFarmer();
         if (problem != null) {
             showError(problem);
             return;
         }
-        double weight;
-        try {
-            weight = Double.parseDouble(weightField.getText().trim());
-        } catch (NumberFormatException ex) {
-            showError(Messages.get("err.weightNumber"));
-            weightField.requestFocus();
+        // a crop typed but not added yet is added for the user
+        if (!weightField.getText().isBlank() && !addCrop()) {
             return;
         }
-        if (weight <= 0) {
-            showError(Messages.get("err.weightPositive"));
+        if (pendingCrops.isEmpty()) {
+            showError(Messages.get("err.noCrops"));
             return;
         }
 
+        String farmer = farmerField.getText().trim();
+        String phone = phoneField.getText().trim();
         try {
-            String id = facility.nextLotId();
-            // POLYMORPHISM: the variable type is StoredCrop, the object is a subclass
-            StoredCrop lot = potatoSelected()
-                    ? new PotatoLot(id, farmerField.getText(), phoneField.getText(), weight, LocalDate.now())
-                    : new VegetableLot(id, farmerField.getText(), phoneField.getText(), weight,
-                                       LocalDate.now(), cropNameField.getText());
-            facility.checkIn(lot);
+            List<String> ids = facility.nextLotIds(pendingCrops.size());
+            List<StoredCrop> newLots = new ArrayList<>();
+            for (int i = 0; i < pendingCrops.size(); i++) {
+                // FACTORY + POLYMORPHISM: each entry builds a PotatoLot or a VegetableLot
+                newLots.add(pendingCrops.get(i).toLot(ids.get(i), farmer, phone, LocalDate.now()));
+            }
+            facility.checkIn(newLots); // all or nothing
 
+            double kg = newLots.stream().mapToDouble(StoredCrop::getWeightKg).sum();
+            double rent = newLots.stream().mapToDouble(StoredCrop::getTotalRent).sum();
             JOptionPane.showMessageDialog(this,
-                    Messages.get("msg.checkInBody", Format.crop(lot), lot.getFarmerName(), lot.getLotId(),
-                            Format.kg(lot.getWeightKg()), lot.getSackCount(), Format.money(lot.getTotalRent())),
+                    Messages.get("msg.checkInBody", newLots.size(), farmer, phone, lotLines(newLots),
+                            Format.kg(kg), Format.money(rent)),
                     Messages.get("msg.checkInTitle"), JOptionPane.INFORMATION_MESSAGE);
             clearForm();
             refresh();
-            statusLabel.setText(Messages.get("status.stored", lot.getLotId()));
+            statusLabel.setText(Messages.get("status.stored", String.join(", ", ids)));
         } catch (CapacityExceededException ex) {  // most specific exception first
             showError(Messages.get("err.capacity", Format.number(ex.getFreeKg()), Format.number(ex.getNeededKg())));
         } catch (DuplicateLotException ex) {
@@ -391,6 +468,45 @@ public class HimagarApp extends JFrame {
             showError(Messages.get("err.save", ex.getMessage()));
         } catch (IllegalArgumentException ex) {   // unchecked: safety net from the model
             showError(ex.getMessage());
+        }
+    }
+
+    /** One line per lot: "B-104  Onion  ·  200.00 kg  ·  1,500.00 BDT" */
+    private static String lotLines(List<StoredCrop> lots) {
+        StringBuilder sb = new StringBuilder();
+        for (StoredCrop lot : lots) {
+            sb.append(Messages.get("item.line", lot.getLotId(), Format.crop(lot),
+                    Format.kg(lot.getWeightKg()), Format.money(lot.getTotalRent()))).append('\n');
+        }
+        return sb.toString();
+    }
+
+    /** Gives back every lot of the selected row's farmer in one go, with one receipt. */
+    private void handleCheckOutFarmer() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, Messages.get("msg.noSelection"),
+                    Messages.get("msg.noSelectionTitle"), JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        StoredCrop picked = tableModel.getLotAt(table.convertRowIndexToModel(viewRow));
+        List<StoredCrop> farmerLots = facility.findByFarmer(picked.getPhone());
+        double rent = farmerLots.stream().mapToDouble(StoredCrop::getTotalRent).sum();
+        int answer = JOptionPane.showConfirmDialog(this,
+                Messages.get("msg.confirmFarmer", farmerLots.size(), picked.getFarmerName(), picked.getPhone(),
+                        lotLines(farmerLots), Format.money(rent)),
+                Messages.get("msg.confirmTitle"), JOptionPane.YES_NO_OPTION);
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            facility.checkOut(farmerLots); // all or nothing
+            refresh();
+            statusLabel.setText(Messages.get("status.checkedOut",
+                    farmerLots.stream().map(StoredCrop::getLotId).collect(java.util.stream.Collectors.joining(", "))));
+            new ReceiptDialog(this, farmerLots).setVisible(true);
+        } catch (StorageException ex) {
+            showError(Messages.get("err.save", ex.getMessage()));
         }
     }
 
@@ -501,7 +617,8 @@ public class HimagarApp extends JFrame {
         phoneField.setText("");
         weightField.setText("");
         cropNameField.setText("");
-        previewLabel.setText(" ");
+        pendingCrops.clear();
+        updateSummary();
         farmerField.requestFocus();
     }
 
@@ -512,15 +629,6 @@ public class HimagarApp extends JFrame {
     private static Color mutedColor() {
         Color c = UIManager.getColor("Label.disabledForeground");
         return c != null ? c : Color.GRAY;
-    }
-
-    /** Small helper: turns a Runnable into a DocumentListener (lambda friendly). */
-    private static DocumentListener onChange(Runnable action) {
-        return new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e)  { action.run(); }
-            @Override public void removeUpdate(DocumentEvent e)  { action.run(); }
-            @Override public void changedUpdate(DocumentEvent e) { action.run(); }
-        };
     }
 
     // ============================================================ nested classes
