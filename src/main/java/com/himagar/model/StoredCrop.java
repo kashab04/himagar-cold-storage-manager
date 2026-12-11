@@ -104,7 +104,7 @@ public abstract class StoredCrop implements Billable, Comparable<StoredCrop> {
 
     /** One-line summary. Subclasses override it and reuse it with super.describe(). */
     public String describe() {
-        return String.format(Locale.US, "%s | %s | %,.2f kg | %s",
+        return String.format(Locale.US, "%s, %s, %,.2f kg, %s",
                 lotId, farmerName, weightKg, getFormattedRent());
     }
 

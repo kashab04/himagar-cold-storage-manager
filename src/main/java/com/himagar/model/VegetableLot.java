@@ -52,6 +52,6 @@ public class VegetableLot extends StoredCrop {
 
     @Override
     public String describe() {
-        return super.describe() + " | crop: " + cropName;
+        return super.describe() + ", crop: " + cropName;
     }
 }
