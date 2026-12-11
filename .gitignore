@@ -5,3 +5,5 @@ build-input/
 .idea/
 *.iml
 .vscode/
+out/
+sources.txt
