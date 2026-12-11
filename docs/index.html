@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Himagar - Cold Storage Manager</title>
+<meta name="description" content="Manage farmers' crops in a cold storage: check-in, rent in BDT, search and check-out receipts.">
+<meta name="theme-color" content="#1f6f4a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Himagar">
+<style>
+  :root {
+    --bg: #f3f5f4; --card: #ffffff; --text: #1d2521; --muted: #64706a;
+    --line: #dfe5e2; --accent: #1f6f4a; --accent-soft: #e3f1ea; --danger: #b3382c;
+    --input: #ffffff; --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
+  }
+  [data-theme="dark"] {
+    --bg: #131816; --card: #1c2320; --text: #e7ece9; --muted: #96a39c;
+    --line: #2c3632; --accent: #4cc38a; --accent-soft: #1f3a2e; --danger: #ef6b5e;
+    --input: #151b18; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Bengali", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 16px; }
+  .brand { flex: 1 1 260px; }
+  .brand h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .cap { flex: 1 1 240px; max-width: 360px; }
+  .cap .lbl { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 4px 0; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+  .bar.warn > div { background: #d9822b; } .bar.full > div { background: var(--danger); }
+  button {
+    font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); padding: 9px 14px; min-height: 40px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  [data-theme="dark"] button.primary { color: #0d1a14; }
+  button.danger { color: var(--danger); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .nextid { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 700; padding: 4px 10px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select {
+    width: 100%; font: inherit; color: var(--text); background: var(--input);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 42px;
+  }
+  input:disabled { opacity: .5; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg button { font-size: 13px; padding: 8px; }
+  .seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .rentpreview { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 20px; }
+  .err { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 18px; }
+  #storeBtn { width: 100%; margin-top: 12px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .toolbar input { flex: 1 1 220px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--accent-soft); }
+  tbody tr.sel { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .tablewrap { overflow-x: auto; }
+  .empty { text-align: center; color: var(--muted); padding: 32px 8px; }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; }
+  .foot b { font-variant-numeric: tabular-nums; }
+  .pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+  /* cards instead of table on phones */
+  .cards { display: none; }
+  .lot { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
+  .lot.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .lot .top { display: flex; justify-content: space-between; font-weight: 600; }
+  .lot .meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .lot .row { display: flex; justify-content: space-between; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  dialog { border: none; border-radius: 16px; padding: 0; background: var(--card); color: var(--text); width: min(420px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .dlg { padding: 20px; }
+  .dlg h3 { margin: 0 0 8px; }
+  .receipt { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; background: var(--bg); border-radius: 10px; padding: 14px; white-space: pre-wrap; }
+  .dlg .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(120px);
+    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; transition: transform .25s, opacity .25s; z-index: 10; max-width: 90vw; opacity: 0; visibility: hidden; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; visibility: visible; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin: 20px 0 8px; }
+  footer a { color: var(--accent); }
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; }
+    .tablewrap { display: none; } .cards { display: block; }
+    .cap { max-width: none; }
+  }
+  @media print {
+    body * { visibility: hidden; }
+    #receiptText, #receiptText * { visibility: visible; }
+    #receiptText { position: absolute; left: 0; top: 0; background: #fff; color: #000; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>🥔 Himagar Cold Storage Manager</h1>
+      <p>Farmer crop inventory &amp; rent system (BDT)</p>
+    </div>
+    <div class="cap">
+      <div class="lbl"><span>Storage used</span><span id="capPct">0%</span></div>
+      <div class="bar" id="capBar"><div style="width:0"></div></div>
+      <div class="lbl"><span id="capText">0 / 10,000 kg</span><span id="capFree"></span></div>
+    </div>
+    <button id="themeBtn" aria-label="Toggle dark mode">🌙 Dark</button>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="ciTitle">
+      <h2 id="ciTitle">Farmer Check-In</h2>
+      <div class="nextid">Next Lot ID: <span id="nextId">B-101</span></div>
+      <form id="form" novalidate>
+        <label>Crop type</label>
+        <div class="seg" role="radiogroup">
+          <button type="button" class="on" data-type="POTATO" role="radio" aria-checked="true">Potato · 6.00/kg</button>
+          <button type="button" data-type="VEGETABLE" role="radio" aria-checked="false">Other · 7.50/kg</button>
+        </div>
+        <label for="crop">Crop name</label>
+        <input id="crop" placeholder="Onion, Carrot, Tomato…" disabled autocomplete="off">
+        <label for="farmer">Farmer name</label>
+        <input id="farmer" autocomplete="off">
+        <label for="phone">Phone</label>
+        <input id="phone" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="off">
+        <label for="weight">Weight (kg)</label>
+        <input id="weight" inputmode="decimal" placeholder="e.g. 500" autocomplete="off">
+        <div class="rentpreview" id="preview"></div>
+        <div class="err" id="err" role="alert"></div>
+        <button type="submit" class="primary" id="storeBtn">Store Crop Lot</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="invTitle">
+      <h2 id="invTitle">Stored Inventory</h2>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search farmer, lot ID, phone or crop">
+        <button id="exportBtn" title="Download all lots as a CSV file">⬇ CSV</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th>Lot ID</th><th>Crop</th><th>Farmer</th><th>Phone</th>
+            <th class="num">Weight (kg)</th><th class="num">Sacks</th><th class="num">Rent (BDT)</th><th>Stored on</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="cards" id="cards"></div>
+      <div class="foot">
+        <span>Lots: <b id="lotCount">0</b> &nbsp;|&nbsp; Total rent due: <b id="rentDue">0.00</b> BDT</span>
+        <button id="checkoutBtn" class="primary">Check-Out Selected Lot</button>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    Data is saved in this browser only. &nbsp;·&nbsp;
+    Made by <a href="https://github.com/kashab04" target="_blank" rel="noopener">Kashab Saha</a> &nbsp;·&nbsp;
+    <a href="https://github.com/kashab04/himagar-cold-storage-manager" target="_blank" rel="noopener">Source code</a>
+  </footer>
+</div>
+
+<dialog id="confirmDlg">
+  <div class="dlg">
+    <h3>Confirm check-out</h3>
+    <p id="confirmText"></p>
+    <div class="actions">
+      <button id="confirmNo">Cancel</button>
+      <button id="confirmYes" class="primary">Check out</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="receiptDlg">
+  <div class="dlg">
+    <h3>Check-Out Receipt</h3>
+    <div class="receipt" id="receiptText"></div>
+    <div class="actions">
+      <button id="printBtn">🖨 Print</button>
+      <button id="receiptClose" class="primary">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- model (same rules as the Java version) ----------
+  const CAPACITY_KG = 10000;
+  const KG_PER_SACK = 50;
+  const RATES = { POTATO: 6.00, VEGETABLE: 7.50 };
+  const STORE_KEY = 'himagar.lots.v1';
+  const THEME_KEY = 'himagar.theme';
+
+  const fmt = (n, d = 2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const today = () => { const t = new Date(); return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const label = lot => lot.type === 'POTATO' ? 'Potato (Alu)' : lot.crop;
+  const rent = lot => lot.weight * RATES[lot.type];
+  const sacks = lot => Math.ceil(lot.weight / KG_PER_SACK);
+
+  // localStorage can be unavailable (private mode etc.) -> fall back to memory
+  let memoryStore = null;
+  function loadLots() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      const data = raw ? JSON.parse(raw) : [];
+      return Array.isArray(data) ? data.filter(l => l && l.id && RATES[l.type] && l.weight > 0) : [];
+    } catch (e) { return memoryStore || []; }
+  }
+  function saveLots() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(lots)); }
+    catch (e) { memoryStore = lots.slice(); toast('Could not save in this browser — data will be lost on reload.'); }
+  }
+
+  let lots = loadLots();
+  let selectedId = null;
+  let cropType = 'POTATO';
+
+  const usedKg = () => lots.reduce((s, l) => s + l.weight, 0);
+  const nextId = () => {
+    let hi = 100;
+    for (const l of lots) { const m = /^B-(\d+)$/i.exec(l.id); if (m) hi = Math.max(hi, +m[1]); }
+    return 'B-' + (hi + 1);
+  };
+
+  function validate(f) {
+    if (!f.farmer) return 'Farmer name cannot be empty.';
+    if (!f.phone) return 'Phone number cannot be empty.';
+    if (!/^[0-9+\- ]{6,20}$/.test(f.phone)) return 'Phone number can contain only digits, +, - and spaces.';
+    if (f.type === 'VEGETABLE' && !f.crop) return 'Crop name cannot be empty.';
+    if (!f.weightText) return 'Please enter the weight.';
+    if (!/^\d+(\.\d+)?$/.test(f.weightText)) return 'Please enter the weight as a number, for example 500 or 250.5';
+    if (f.weight <= 0) return 'Weight must be more than 0 kg.';
+    const free = CAPACITY_KG - usedKg();
+    if (f.weight > free) return `Not enough space. Free: ${fmt(free)} kg, needed: ${fmt(f.weight)} kg.`;
+    return '';
+  }
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  function readForm() {
+    const weightText = $('weight').value.trim();
+    return {
+      type: cropType,
+      crop: $('crop').value.trim(),
+      farmer: $('farmer').value.trim(),
+      phone: $('phone').value.trim(),
+      weightText, weight: parseFloat(weightText)
+    };
+  }
+
+  function updatePreview() {
+    const w = parseFloat($('weight').value);
+    $('preview').textContent = w > 0
+      ? `≈ ${Math.ceil(w / KG_PER_SACK)} sacks · Rent ${fmt(w * RATES[cropType])} BDT`
+      : '';
+  }
+
+  function render() {
+    const q = $('search').value.trim().toLowerCase();
+    const shown = lots.filter(l => !q ||
+      l.farmer.toLowerCase().includes(q) || l.id.toLowerCase().includes(q) ||
+      l.phone.includes(q) || label(l).toLowerCase().includes(q));
+
+    if (!lots.some(l => l.id === selectedId)) selectedId = null;
+
+    $('rows').innerHTML = shown.length ? shown.map(l => `
+      <tr data-id="${esc(l.id)}" class="${l.id === selectedId ? 'sel' : ''}">
+        <td><b>${esc(l.id)}</b></td><td>${esc(label(l))}</td><td>${esc(l.farmer)}</td><td>${esc(l.phone)}</td>
+        <td class="num">${fmt(l.weight)}</td><td class="num">${sacks(l)}</td><td class="num">${fmt(rent(l))}</td><td>${esc(l.date)}</td>
+      </tr>`).join('')
+      : `<tr><td colspan="8" class="empty">${lots.length ? 'No lots match your search.' : 'No crops stored yet. Use the check-in form to add one.'}</td></tr>`;
+
+    $('cards').innerHTML = shown.length ? shown.map(l => `
+      <div class="lot ${l.id === selectedId ? 'sel' : ''}" data-id="${esc(l.id)}">
+        <div class="top"><span>${esc(l.id)} · ${esc(label(l))}</span><span>${fmt(rent(l))} ৳</span></div>
+        <div class="meta">${esc(l.farmer)} · ${esc(l.phone)}</div>
+        <div class="row"><span>${fmt(l.weight)} kg · ${sacks(l)} sacks</span><span class="meta">${esc(l.date)}</span></div>
+      </div>`).join('')
+      : `<div class="empty">${lots.length ? 'No lots match your search.' : 'No crops stored yet.'}</div>`;
+
+    const used = usedKg(), pct = used / CAPACITY_KG * 100;
+    const bar = $('capBar');
+    bar.firstElementChild.style.width = Math.min(100, pct) + '%';
+    bar.classList.toggle('warn', pct >= 75 && pct < 95);
+    bar.classList.toggle('full', pct >= 95);
+    $('capPct').textContent = fmt(pct, 1) + '%';
+    $('capText').textContent = `${fmt(used, 1)} / ${fmt(CAPACITY_KG, 0)} kg`;
+    $('capFree').textContent = `free ${fmt(CAPACITY_KG - used, 1)} kg`;
+    $('lotCount').textContent = lots.length;
+    $('rentDue').textContent = fmt(lots.reduce((s, l) => s + rent(l), 0));
+    $('nextId').textContent = nextId();
+  }
+
+  // ---------- events ----------
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    cropType = b.dataset.type;
+    document.querySelectorAll('.seg button').forEach(x => {
+      const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on);
+    });
+    $('crop').disabled = cropType !== 'VEGETABLE';
+    if ($('crop').disabled) $('crop').value = ''; else $('crop').focus();
+    updatePreview();
+  }));
+
+  $('weight').addEventListener('input', updatePreview);
+
+  $('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = readForm();
+    const problem = validate(f);
+    $('err').textContent = problem;
+    if (problem) return;
+    const lot = { id: nextId(), type: f.type, crop: f.type === 'VEGETABLE' ? f.crop : '', farmer: f.farmer, phone: f.phone, weight: f.weight, date: today() };
+    lots.push(lot);
+    saveLots();
+    ['farmer', 'phone', 'weight', 'crop'].forEach(id => $(id).value = '');
+    updatePreview();
+    render();
+    toast(`Stored ${label(lot)} for ${lot.farmer} — Lot ${lot.id}, rent ${fmt(rent(lot))} BDT`);
+    $('farmer').focus();
+  });
+
+  function pick(e) {
+    const el = e.target.closest('[data-id]');
+    if (!el) return;
+    selectedId = el.dataset.id === selectedId ? null : el.dataset.id;
+    render();
+  }
+  $('rows').addEventListener('click', pick);
+  $('cards').addEventListener('click', pick);
+  $('search').addEventListener('input', render);
+
+  $('checkoutBtn').addEventListener('click', () => {
+    const lot = lots.find(l => l.id === selectedId);
+    if (!lot) { toast('First tap a lot in the list to select it.'); return; }
+    $('confirmText').textContent = `Check out lot ${lot.id} (${label(lot)}, ${lot.farmer}) and give it back to the farmer?`;
+    $('confirmDlg').showModal();
+  });
+  $('confirmNo').addEventListener('click', () => $('confirmDlg').close());
+  $('confirmYes').addEventListener('click', () => {
+    $('confirmDlg').close();
+    const i = lots.findIndex(l => l.id === selectedId);
+    if (i < 0) return;
+    const [lot] = lots.splice(i, 1);
+    saveLots();
+    selectedId = null;
+    render();
+    const line = '-'.repeat(34);
+    $('receiptText').textContent = [
+      '    HIMAGAR COLD STORAGE', '      Check-Out Receipt', line,
+      `Lot ID       : ${lot.id}`, `Farmer       : ${lot.farmer}`, `Phone        : ${lot.phone}`,
+      `Crop         : ${label(lot)}`, `Stored on    : ${lot.date}`, `Checked out  : ${today()}`, line,
+      `Weight       : ${fmt(lot.weight)} kg`, `Sacks (bosta): ${sacks(lot)}`, `Rate         : ${fmt(RATES[lot.type])} BDT/kg`, line,
+      `TOTAL RENT   : ${fmt(rent(lot))} BDT`, line, '   Thank you! Dhonnobad!'
+    ].join('\n');
+    $('receiptDlg').showModal();
+  });
+  $('receiptClose').addEventListener('click', () => $('receiptDlg').close());
+  $('printBtn').addEventListener('click', () => window.print());
+
+  $('exportBtn').addEventListener('click', () => {
+    if (!lots.length) { toast('Nothing to export yet.'); return; }
+    const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+    const csv = ['Lot ID,Crop,Farmer,Phone,Weight (kg),Sacks,Rent (BDT),Stored On']
+      .concat(lots.map(l => [l.id, label(l), l.farmer, l.phone, l.weight, sacks(l), rent(l).toFixed(2), l.date].map(cell).join(',')))
+      .join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `himagar_${today()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  // ---------- theme ----------
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    $('themeBtn').textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+  setTheme(saved || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  $('themeBtn').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+  // ---------- offline support (works after first visit) ----------
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

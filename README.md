@@ -2,6 +2,7 @@
 
 A Java desktop application for managing farmers' crops in a Bangladeshi cold storage (*himagar*).
 Check crops in, calculate storage rent in BDT, search the inventory, and check lots out with a printed-style receipt.
+Available as a **web app** (phones and computers) and a **Java desktop app**.
 
 ![Java](https://img.shields.io/badge/Java-17%2B-orange) ![Swing](https://img.shields.io/badge/UI-Java%20Swing-blue) ![Maven](https://img.shields.io/badge/Build-Maven-red) ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
@@ -11,7 +12,20 @@ Check crops in, calculate storage rent in BDT, search the inventory, and check l
 
 ---
 
-## ⬇️ Download & Run
+## 🌐 Use it online (no install)
+
+**👉 [Open Himagar in your browser](https://kashab04.github.io/himagar-cold-storage-manager/)**
+
+Works on **Android, iPhone, Windows, macOS and Linux** in any modern browser.
+To use it like an app, add it to your home screen:
+- **Android (Chrome):** menu ⋮ → **Add to Home screen** / **Install app**
+- **iPhone (Safari):** Share → **Add to Home Screen**
+
+Data is saved in your own browser. Use **⬇ CSV** to download a copy.
+
+---
+
+## ⬇️ Desktop app (Java)
 
 1. Install **Java 17 or newer** (free: [adoptium.net](https://adoptium.net)).
 2. Download **[`HimagarManager.jar`](https://github.com/kashab04/himagar-cold-storage-manager/raw/main/download/HimagarManager.jar)** (22 KB).
@@ -75,6 +89,10 @@ src/main/java/com/himagar/
     └── ThemeManager.java      light / dark theme
 src/test/java/com/himagar/
 └── StorageFacilityTest.java   JUnit 5 tests
+docs/
+├── index.html                 web app (HTML + CSS + JavaScript, no libraries)
+├── manifest.webmanifest       lets phones install it like an app
+└── sw.js                      works offline after the first visit
 ```
 
 ---
