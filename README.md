@@ -44,7 +44,9 @@ Data is saved in your own browser. Use **⬇ CSV** to download a copy.
 | Input validation | Rejects empty names, invalid phone numbers and zero/negative weight |
 | Capacity limit | 10,000 kg facility, with a live progress bar of space used |
 | Live search | Filter by farmer name, lot ID, phone or crop while typing |
-| Check-out receipt | Weight, sacks (~50 kg *bosta*), rate and total rent |
+| Check-out receipt | Weight, sacks (~50 kg *bosta*), rate and total rent; save as `.txt` or print |
+| Sorting & reports | Sort by lot ID, highest rent or farmer name; per-crop weight and rent report |
+| Summary dashboard | Lots stored, space used, free space and total rent at a glance |
 | Auto save | Every change is saved to a CSV file and reloaded on the next start |
 | Light / Dark mode | Switch theme with one click |
 
@@ -78,33 +80,54 @@ Data is stored at `~/HimagarManager/himagar_data.csv`.
 ```
 src/main/java/com/himagar/
 ├── model/
-│   ├── StoredCrop.java        abstract base class for every crop lot
-│   ├── PotatoLot.java         potato lot (6.00 BDT/kg)
-│   └── VegetableLot.java      other crop lot (7.50 BDT/kg)
+│   ├── Billable.java              interface: anything that has rent
+│   ├── StoredCrop.java            abstract base class for every crop lot
+│   ├── PotatoLot.java             potato lot (6.00 BDT/kg)
+│   └── VegetableLot.java          other crop lot (7.50 BDT/kg)
+├── exception/
+│   ├── StorageException.java      checked base exception
+│   ├── CapacityExceededException.java
+│   ├── DuplicateLotException.java
+│   └── LotNotFoundException.java
+├── repository/
+│   ├── Repository.java            generic storage interface Repository<T>
+│   └── CsvRepository.java         CSV file implementation
 ├── service/
-│   ├── StorageFacility.java   check-in, check-out, search, capacity, rent totals
-│   └── CsvStore.java          CSV save / load
+│   └── StorageFacility.java       check-in, check-out, search, sort, reports
 └── ui/
-    ├── HimagarApp.java        Swing window and main()
-    └── ThemeManager.java      light / dark theme
+    ├── HimagarApp.java            main window, table model, main()
+    ├── ReceiptDialog.java         receipt window (save as .txt / print)
+    └── ThemeManager.java          light / dark theme
 src/test/java/com/himagar/
-└── StorageFacilityTest.java   JUnit 5 tests
+└── StorageFacilityTest.java       JUnit 5 tests
 docs/
-├── index.html                 web app (HTML + CSS + JavaScript, no libraries)
-├── manifest.webmanifest       lets phones install it like an app
-└── sw.js                      works offline after the first visit
+├── index.html                     web app (HTML + CSS + JavaScript)
+├── manifest.webmanifest           lets phones install it like an app
+└── sw.js                          works offline after the first visit
 ```
 
 ---
 
-## 🧱 OOP Design
+## 🧱 OOP & Java Concepts Used
 
-| Pillar | Where | How |
-|---|---|---|
-| **Encapsulation** | `StoredCrop`, `VegetableLot`, `StorageFacility` | Fields are `private final`, validated in the constructor, and exposed only through getters. `getAllLots()` returns a read-only copy. |
-| **Abstraction** | `StoredCrop` | Declares `rentPerKg()`, `cropLabel()` and `typeCode()` as abstract; each crop type supplies its own. |
-| **Inheritance** | `PotatoLot`, `VegetableLot` | Both extend `StoredCrop` and reuse its fields, validation, `getSackCount()` and `getTotalRent()`. |
-| **Polymorphism** | `StorageFacility.getTotalRentDue()`, inventory table | One `List<StoredCrop>` holds both types; `getTotalRent()` uses the right rate at runtime. |
+| Concept | Where |
+|---|---|
+| **Encapsulation** | `private final` fields + getters in `StoredCrop`; validation in the constructor; `getAllLots()` returns a read-only copy |
+| **Abstraction** | abstract class `StoredCrop` (abstract `rentPerKg()`, `cropLabel()`, `typeCode()`); interfaces `Billable` and `Repository<T>` |
+| **Inheritance** | `PotatoLot` and `VegetableLot` extend `StoredCrop`; custom exceptions extend `StorageException`; `ReceiptDialog` extends `JDialog` |
+| **Runtime polymorphism** | `getTotalRent()` calls the subclass's `rentPerKg()`; one `List<StoredCrop>` holds both lot types |
+| **Compile-time polymorphism** | overloaded constructors (`PotatoLot`, `StorageFacility`) and methods (`checkOut(String)` / `checkOut(StoredCrop)`, `search(...)`) |
+| **Interfaces & default methods** | `Billable.getFormattedRent()` |
+| **Overriding `Object` methods** | `equals()`, `hashCode()`, `toString()` in `StoredCrop` |
+| **`this` / `super`** | constructor chaining with `this(...)`, `super(...)`, `super.describe()` |
+| **`static` / `final`** | constants (`RATE`, `KG_PER_SACK`), static counter `getObjectsCreated()` |
+| **Exception handling** | custom checked exceptions, exception chaining, try-with-resources, checked vs unchecked |
+| **Generics** | `Repository<T>`, `LoadResult<T>` |
+| **Collections & sorting** | `ArrayList`, `TreeMap`, `Comparable` (natural order), `Comparator` lambdas |
+| **Streams & lambdas** | `search()`, `getRentByCrop()` (`groupingBy`), `getUsedKg()` |
+| **File I/O** | `CsvRepository` (BufferedReader/Writer), receipt saved as `.txt` |
+| **GUI & events** | Swing, lambdas, anonymous `DocumentListener`, nested `LotTableModel extends AbstractTableModel` |
+| **Composition / loose coupling** | `StorageFacility` *has-a* `Repository<StoredCrop>`, injected through the constructor |
 
 ---
 

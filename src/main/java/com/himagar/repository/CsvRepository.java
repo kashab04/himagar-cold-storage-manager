@@ -1,11 +1,13 @@
-package com.himagar.service;
+package com.himagar.repository;
 
+import com.himagar.exception.StorageException;
 import com.himagar.model.PotatoLot;
 import com.himagar.model.StoredCrop;
 import com.himagar.model.VegetableLot;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,16 +17,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads and writes crop lots to a CSV file.
- * Kept separate from StorageFacility so each class has one job.
+ * Saves crop lots to a CSV file.
+ *
+ * IMPLEMENTS the generic interface Repository with T = StoredCrop.
+ * FILE I/O with try-with-resources: the reader/writer is closed automatically.
  */
-public class CsvStore {
+public class CsvRepository implements Repository<StoredCrop> {
 
     private static final String HEADER = "Type,LotID,Farmer,Phone,WeightKg,StoredOn,CropName";
 
     private final Path file;
 
-    public CsvStore(Path file) {
+    public CsvRepository(Path file) {
         this.file = file;
     }
 
@@ -32,61 +36,67 @@ public class CsvStore {
         return file;
     }
 
-    /** Writes all lots. Writes to a temp file first, then swaps, so a crash cannot leave half a file. */
-    public void save(List<StoredCrop> lots) {
-        List<String> lines = new ArrayList<>();
-        lines.add(HEADER);
-        for (StoredCrop lot : lots) {
-            lines.add(String.join(",",
-                    lot.typeCode(),
-                    escape(lot.getLotId()),
-                    escape(lot.getFarmerName()),
-                    escape(lot.getPhone()),
-                    String.valueOf(lot.getWeightKg()),
-                    lot.getStoredOn().toString(),
-                    escape(lot.extraDetail())));
-        }
+    @Override
+    public void saveAll(List<StoredCrop> lots) throws StorageException {
         try {
             Path parent = file.toAbsolutePath().getParent();
             if (parent != null) {
                 Files.createDirectories(parent);
             }
+            // write to a temp file first, then swap: a crash never leaves half a file
             Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-            Files.write(temp, lines, StandardCharsets.UTF_8);
+            try (BufferedWriter out = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
+                out.write(HEADER);
+                out.newLine();
+                for (StoredCrop lot : lots) {
+                    out.write(toLine(lot));
+                    out.newLine();
+                }
+            }
             Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not save data to " + file, e);
+            throw new StorageException("Could not save data to " + file, e); // exception chaining
         }
     }
 
-    /** Loads all lots. Broken lines are skipped and counted instead of crashing the app. */
-    public LoadResult load() {
+    @Override
+    public LoadResult<StoredCrop> loadAll() throws StorageException {
         List<StoredCrop> lots = new ArrayList<>();
         int skipped = 0;
         if (!Files.exists(file)) {
-            return new LoadResult(lots, 0);
+            return new LoadResult<>(lots, 0);
         }
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        try (BufferedReader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            in.readLine(); // header
+            String line;
+            while ((line = in.readLine()) != null) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                try {
+                    lots.add(fromCells(parseLine(line)));
+                } catch (RuntimeException badLine) {
+                    skipped++; // one broken line must not stop the whole app
+                }
+            }
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not read data from " + file, e);
+            throw new StorageException("Could not read data from " + file, e);
         }
-        for (int i = 1; i < lines.size(); i++) { // line 0 is the header
-            String line = lines.get(i);
-            if (line.isBlank()) {
-                continue;
-            }
-            try {
-                lots.add(fromCells(parseLine(line)));
-            } catch (RuntimeException badLine) {
-                skipped++;
-            }
-        }
-        return new LoadResult(lots, skipped);
+        return new LoadResult<>(lots, skipped);
     }
 
-    // Uses polymorphism in reverse: the type code decides which subclass to build.
+    private static String toLine(StoredCrop lot) {
+        return String.join(",",
+                lot.typeCode(),
+                escape(lot.getLotId()),
+                escape(lot.getFarmerName()),
+                escape(lot.getPhone()),
+                String.valueOf(lot.getWeightKg()),
+                lot.getStoredOn().toString(),
+                escape(lot.extraDetail()));
+    }
+
+    /** The saved type code decides which subclass object to create. */
     private static StoredCrop fromCells(List<String> c) {
         if (c.size() < 7) {
             throw new IllegalArgumentException("Not enough columns");
@@ -140,19 +150,5 @@ public class CsvStore {
         }
         cells.add(cell.toString());
         return cells;
-    }
-
-    /** What load() returns: the lots plus how many bad lines were skipped. */
-    public static final class LoadResult {
-        private final List<StoredCrop> lots;
-        private final int skippedLines;
-
-        LoadResult(List<StoredCrop> lots, int skippedLines) {
-            this.lots = lots;
-            this.skippedLines = skippedLines;
-        }
-
-        public List<StoredCrop> getLots()  { return lots; }
-        public int getSkippedLines()       { return skippedLines; }
     }
 }

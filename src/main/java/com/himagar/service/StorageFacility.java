@@ -1,20 +1,32 @@
 package com.himagar.service;
 
+import com.himagar.exception.CapacityExceededException;
+import com.himagar.exception.DuplicateLotException;
+import com.himagar.exception.LotNotFoundException;
+import com.himagar.exception.StorageException;
 import com.himagar.model.StoredCrop;
+import com.himagar.repository.CsvRepository;
+import com.himagar.repository.Repository;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
- * The cold storage itself: keeps every lot, checks capacity, searches,
- * and saves to CSV after each change.
+ * The cold storage itself: holds every lot, checks capacity, searches, reports,
+ * and saves after each change.
  *
- * POLYMORPHISM in action: one List<StoredCrop> holds PotatoLot and VegetableLot
- * together, and getTotalRent() picks the right rate for each at runtime.
+ * POLYMORPHISM : one List<StoredCrop> holds PotatoLot and VegetableLot objects together.
+ * COMPOSITION  : the facility HAS-A Repository (it does not inherit from it).
+ * LOOSE COUPLING: it depends on the Repository interface, not on CsvRepository,
+ *                 so a different storage can be passed in (dependency injection).
  */
 public class StorageFacility {
 
@@ -24,67 +36,84 @@ public class StorageFacility {
 
     private final List<StoredCrop> lots = new ArrayList<>();
     private final double capacityKg;
-    private final CsvStore store;
+    private final Repository<StoredCrop> repository;
     private final int skippedOnLoad;
 
     /** Default setup: 10,000 kg, data in <home>/HimagarManager/himagar_data.csv */
-    public StorageFacility() {
-        this(DEFAULT_CAPACITY_KG, defaultDataFile());
+    public StorageFacility() throws StorageException {
+        this(DEFAULT_CAPACITY_KG, new CsvRepository(defaultDataFile()));
     }
 
-    public StorageFacility(double capacityKg, Path dataFile) {
+    /** OVERLOADED constructor: convenient for tests, takes a file path. */
+    public StorageFacility(double capacityKg, Path dataFile) throws StorageException {
+        this(capacityKg, new CsvRepository(dataFile));
+    }
+
+    /** Main constructor: any Repository can be injected here. */
+    public StorageFacility(double capacityKg, Repository<StoredCrop> repository) throws StorageException {
         if (capacityKg <= 0) {
             throw new IllegalArgumentException("Capacity must be more than 0 kg.");
         }
         this.capacityKg = capacityKg;
-        this.store = new CsvStore(dataFile);
-        CsvStore.LoadResult result = store.load();
-        this.lots.addAll(result.getLots());
-        this.skippedOnLoad = result.getSkippedLines();
+        this.repository = repository;
+        Repository.LoadResult<StoredCrop> result = repository.loadAll();
+        this.lots.addAll(result.getItems());
+        this.skippedOnLoad = result.getSkipped();
     }
 
     public static Path defaultDataFile() {
         return Paths.get(System.getProperty("user.home"), "HimagarManager", "himagar_data.csv");
     }
 
-    /** Adds a lot. Throws IllegalArgumentException with a friendly message if it can't. */
-    public void checkIn(StoredCrop lot) {
+    // ------------------------------------------------------------- commands
+
+    /** Stores a new lot. Each problem has its own exception type. */
+    public void checkIn(StoredCrop lot)
+            throws DuplicateLotException, CapacityExceededException, StorageException {
         if (lot == null) {
             throw new IllegalArgumentException("Nothing to store.");
         }
-        if (findById(lot.getLotId()) != null) {
-            throw new IllegalArgumentException("Lot ID " + lot.getLotId() + " is already in storage.");
+        if (lots.contains(lot)) { // uses StoredCrop.equals()
+            throw new DuplicateLotException(lot.getLotId());
         }
         if (lot.getWeightKg() > getFreeSpaceKg()) {
-            throw new IllegalArgumentException(String.format(Locale.US,
-                    "Not enough space. Free: %,.2f kg, needed: %,.2f kg.",
-                    getFreeSpaceKg(), lot.getWeightKg()));
+            throw new CapacityExceededException(getFreeSpaceKg(), lot.getWeightKg());
         }
         lots.add(lot);
         try {
-            store.save(lots);
-        } catch (RuntimeException e) {
+            repository.saveAll(lots);
+        } catch (StorageException e) {
             lots.remove(lots.size() - 1); // undo, so memory matches the file
             throw e;
         }
     }
 
-    /** Removes and returns a lot, or returns null if the ID is not found. */
-    public StoredCrop checkOut(String lotId) {
+    /** Removes a lot by its ID and returns it. */
+    public StoredCrop checkOut(String lotId) throws LotNotFoundException, StorageException {
         StoredCrop lot = findById(lotId);
         if (lot == null) {
-            return null;
+            throw new LotNotFoundException(lotId);
         }
+        return checkOut(lot);
+    }
+
+    /** METHOD OVERLOADING: same name, different parameter type (compile-time polymorphism). */
+    public StoredCrop checkOut(StoredCrop lot) throws LotNotFoundException, StorageException {
         int index = lots.indexOf(lot);
+        if (index < 0) {
+            throw new LotNotFoundException(lot.getLotId());
+        }
         lots.remove(index);
         try {
-            store.save(lots);
-        } catch (RuntimeException e) {
+            repository.saveAll(lots);
+        } catch (StorageException e) {
             lots.add(index, lot); // undo
             throw e;
         }
         return lot;
     }
+
+    // -------------------------------------------------------------- queries
 
     public StoredCrop findById(String lotId) {
         if (lotId == null) {
@@ -98,20 +127,22 @@ public class StorageFacility {
         return null;
     }
 
-    /** Case-insensitive search by farmer name, lot ID, phone or crop. Empty text returns everything. */
+    /** Search by farmer, lot ID, phone or crop. Results in natural (ID) order. */
     public List<StoredCrop> search(String text) {
+        return search(text, Comparator.naturalOrder());
+    }
+
+    /** OVERLOADED search with a custom sort order (Comparator). */
+    public List<StoredCrop> search(String text, Comparator<StoredCrop> order) {
         String q = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
-        List<StoredCrop> found = new ArrayList<>();
-        for (StoredCrop lot : lots) {
-            if (q.isEmpty()
-                    || lot.getFarmerName().toLowerCase(Locale.ROOT).contains(q)
-                    || lot.getLotId().toLowerCase(Locale.ROOT).contains(q)
-                    || lot.getPhone().contains(q)
-                    || lot.cropLabel().toLowerCase(Locale.ROOT).contains(q)) {
-                found.add(lot);
-            }
-        }
-        return found;
+        return lots.stream()
+                .filter(lot -> q.isEmpty()
+                        || lot.getFarmerName().toLowerCase(Locale.ROOT).contains(q)
+                        || lot.getLotId().toLowerCase(Locale.ROOT).contains(q)
+                        || lot.getPhone().contains(q)
+                        || lot.cropLabel().toLowerCase(Locale.ROOT).contains(q))
+                .sorted(order)
+                .collect(Collectors.toList());
     }
 
     /** Next free ID: B-101, B-102, ... (one more than the highest used). */
@@ -123,23 +154,38 @@ public class StorageFacility {
                 try {
                     highest = Math.max(highest, Integer.parseInt(id.substring(ID_PREFIX.length())));
                 } catch (NumberFormatException ignored) {
-                    // a custom ID that is not a number, skip it
+                    // custom ID that is not a number: skip it
                 }
             }
         }
         return ID_PREFIX + (highest + 1);
     }
 
+    /** Read-only copy, so outside code cannot change the real list (encapsulation). */
     public List<StoredCrop> getAllLots() {
-        return Collections.unmodifiableList(new ArrayList<>(lots));
+        List<StoredCrop> copy = new ArrayList<>(lots);
+        Collections.sort(copy); // uses compareTo()
+        return Collections.unmodifiableList(copy);
+    }
+
+    /** Report: total rent per crop, using streams and a sorted Map. */
+    public Map<String, Double> getRentByCrop() {
+        return lots.stream().collect(Collectors.groupingBy(
+                StoredCrop::cropLabel, TreeMap::new, Collectors.summingDouble(StoredCrop::getTotalRent)));
+    }
+
+    /** Report: total weight per crop. */
+    public Map<String, Double> getWeightByCrop() {
+        return lots.stream().collect(Collectors.groupingBy(
+                StoredCrop::cropLabel, TreeMap::new, Collectors.summingDouble(StoredCrop::getWeightKg)));
+    }
+
+    public int getLotCount() {
+        return lots.size();
     }
 
     public double getUsedKg() {
-        double total = 0;
-        for (StoredCrop lot : lots) {
-            total += lot.getWeightKg();
-        }
-        return total;
+        return lots.stream().mapToDouble(StoredCrop::getWeightKg).sum();
     }
 
     public double getFreeSpaceKg() {
@@ -150,16 +196,13 @@ public class StorageFacility {
         return capacityKg;
     }
 
+    /** Every lot answers getTotalRent() in its own way (runtime polymorphism). */
     public double getTotalRentDue() {
         double total = 0;
         for (StoredCrop lot : lots) {
-            total += lot.getTotalRent(); // polymorphic call
+            total += lot.getTotalRent();
         }
         return total;
-    }
-
-    public Path getDataFile() {
-        return store.getFile();
     }
 
     public int getSkippedOnLoad() {

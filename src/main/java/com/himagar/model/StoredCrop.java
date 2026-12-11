@@ -1,19 +1,32 @@
 package com.himagar.model;
 
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Abstract parent of every crop lot kept in the cold storage (himagar).
  *
- * ABSTRACTION  : rentPerKg() and cropLabel() are abstract, so each crop type
- *                must decide its own price and display name.
- * ENCAPSULATION: all fields are private + final, and the constructor rejects
- *                bad data, so an invalid lot can never exist.
+ * ABSTRACTION  : abstract class + abstract methods rentPerKg(), cropLabel(), typeCode().
+ *                It cannot be instantiated with "new StoredCrop(...)".
+ * ENCAPSULATION: every field is private final; the constructor validates data;
+ *                outside code can only read values through getters.
+ * INTERFACES   : implements Billable (rent) and Comparable (natural sort order).
  */
-public abstract class StoredCrop {
+public abstract class StoredCrop implements Billable, Comparable<StoredCrop> {
 
-    /** One standard sack (bosta) holds about 50 kg. */
+    /** CONSTANT: static (one copy for the whole class) + final (cannot change). */
     public static final double KG_PER_SACK = 50.0;
+
+    /** STATIC FIELD: shared by all objects, counts how many lots were ever created. */
+    private static int objectsCreated = 0;
+
+    /** Ready-made sort orders, written as lambdas (functional interface Comparator). */
+    public static final Comparator<StoredCrop> BY_RENT_DESC =
+            Comparator.comparingDouble(StoredCrop::getTotalRent).reversed();
+    public static final Comparator<StoredCrop> BY_FARMER =
+            Comparator.comparing(lot -> lot.getFarmerName().toLowerCase(Locale.ROOT));
 
     private final String lotId;
     private final String farmerName;
@@ -21,6 +34,7 @@ public abstract class StoredCrop {
     private final double weightKg;
     private final LocalDate storedOn;
 
+    /** PROTECTED constructor: only subclasses can call it, through super(...). */
     protected StoredCrop(String lotId, String farmerName, String phone, double weightKg, LocalDate storedOn) {
         this.lotId = requireText(lotId, "Lot ID");
         this.farmerName = requireText(farmerName, "Farmer name");
@@ -36,9 +50,10 @@ public abstract class StoredCrop {
         }
         this.weightKg = weightKg;
         this.storedOn = storedOn;
+        objectsCreated++;
     }
 
-    /** Trims text and throws if it is empty. Used by subclasses too. */
+    /** Trims text and throws if it is empty. protected static: usable by subclasses. */
     protected static String requireText(String value, String fieldName) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(fieldName + " cannot be empty.");
@@ -46,33 +61,90 @@ public abstract class StoredCrop {
         return value.trim();
     }
 
-    // ----- getters (read-only access) -----
+    /** STATIC METHOD: called on the class, e.g. StoredCrop.getObjectsCreated(). */
+    public static int getObjectsCreated() {
+        return objectsCreated;
+    }
+
+    // ---------------------------------------------------------------- getters
     public String getLotId()       { return lotId; }
     public String getFarmerName()  { return farmerName; }
     public String getPhone()       { return phone; }
     public double getWeightKg()    { return weightKg; }
     public LocalDate getStoredOn() { return storedOn; }
 
-    /** Number of 50 kg sacks, rounded up. */
+    /** Number of 50 kg sacks (bosta), rounded up. */
     public int getSackCount() {
         return (int) Math.ceil(weightKg / KG_PER_SACK);
     }
 
-    /** Total rent = weight x rate. Same formula for all, rate comes from the subclass. */
+    /**
+     * Same formula for every crop; the RATE comes from the subclass.
+     * This is RUNTIME POLYMORPHISM: rentPerKg() is decided by the real object type.
+     */
+    @Override
     public double getTotalRent() {
         return weightKg * rentPerKg();
     }
 
-    // ----- abstract parts (each subclass fills these in) -----
+    // ------------------------------------------------------- abstract methods
+    /** Rent per kg in BDT. */
     public abstract double rentPerKg();
 
+    /** Name shown to the user, e.g. "Potato (Alu)" or "Onion". */
     public abstract String cropLabel();
 
-    /** Short code written to the CSV file so we know which class to rebuild. */
+    /** Short code saved in the CSV so we know which subclass to rebuild. */
     public abstract String typeCode();
 
-    /** Extra detail saved in the CSV (for vegetables: the crop name). */
+    /** Extra detail saved in the CSV (for vegetables: the crop name). Subclasses may override. */
     public String extraDetail() {
         return "";
+    }
+
+    /** One-line summary. Subclasses override it and reuse it with super.describe(). */
+    public String describe() {
+        return String.format(Locale.US, "%s | %s | %,.2f kg | %s",
+                lotId, farmerName, weightKg, getFormattedRent());
+    }
+
+    // ------------------------------------------- methods overridden from Object
+    /** Two lots are the same lot if they have the same ID (case-insensitive). */
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof StoredCrop)) {
+            return false;
+        }
+        return lotId.equalsIgnoreCase(((StoredCrop) other).lotId);
+    }
+
+    /** Must agree with equals(): equal objects give equal hash codes. */
+    @Override
+    public int hashCode() {
+        return Objects.hash(lotId.toUpperCase(Locale.ROOT));
+    }
+
+    @Override
+    public String toString() {
+        return getClass().getSimpleName() + "[" + describe() + "]";
+    }
+
+    /** NATURAL ORDER (Comparable): B-101 before B-102 before B-110. */
+    @Override
+    public int compareTo(StoredCrop other) {
+        int byNumber = Integer.compare(idNumber(lotId), idNumber(other.lotId));
+        return byNumber != 0 ? byNumber : lotId.compareToIgnoreCase(other.lotId);
+    }
+
+    private static int idNumber(String id) {
+        String digits = id.replaceAll("\\D", "");
+        try {
+            return digits.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(digits);
+        } catch (NumberFormatException tooLong) {
+            return Integer.MAX_VALUE;
+        }
     }
 }

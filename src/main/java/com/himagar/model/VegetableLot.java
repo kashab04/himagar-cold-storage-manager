@@ -3,10 +3,11 @@ package com.himagar.model;
 import java.time.LocalDate;
 
 /**
- * A lot of a sensitive crop: onion, carrot, tomato, etc.
+ * A lot of a more sensitive crop: onion, carrot, tomato, etc.
  *
- * INHERITANCE : extends StoredCrop and adds one more private field, cropName.
- * POLYMORPHISM: rentPerKg() = 7.50 BDT, and the label is the crop's own name.
+ * INHERITANCE : extends StoredCrop and ADDS a new private field, cropName.
+ * POLYMORPHISM: own rentPerKg() (7.50 BDT) and own label.
+ * super KEYWORD: describe() reuses the parent version with super.describe().
  */
 public class VegetableLot extends StoredCrop {
 
@@ -16,8 +17,13 @@ public class VegetableLot extends StoredCrop {
 
     public VegetableLot(String lotId, String farmerName, String phone, double weightKg,
                         LocalDate storedOn, String cropName) {
-        super(lotId, farmerName, phone, weightKg, storedOn);
+        super(lotId, farmerName, phone, weightKg, storedOn); // must be the first line
         this.cropName = requireText(cropName, "Crop name");
+    }
+
+    /** Overloaded constructor: stored today. */
+    public VegetableLot(String lotId, String farmerName, String phone, double weightKg, String cropName) {
+        this(lotId, farmerName, phone, weightKg, LocalDate.now(), cropName);
     }
 
     public String getCropName() {
@@ -42,5 +48,10 @@ public class VegetableLot extends StoredCrop {
     @Override
     public String extraDetail() {
         return cropName;
+    }
+
+    @Override
+    public String describe() {
+        return super.describe() + " | crop: " + cropName;
     }
 }
