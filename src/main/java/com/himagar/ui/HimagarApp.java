@@ -8,6 +8,7 @@ import com.himagar.model.CropEntry;
 import com.himagar.model.PotatoLot;
 import com.himagar.model.StoredCrop;
 import com.himagar.model.VegetableLot;
+import com.himagar.service.PriceList;
 import com.himagar.service.StorageFacility;
 
 import javax.swing.BorderFactory;
@@ -66,6 +67,7 @@ public class HimagarApp extends JFrame {
     private static final int SORT_FARMER = 2;
 
     private final StorageFacility facility;
+    private final PriceList priceList;
     private boolean darkMode;
 
     // summary cards
@@ -83,6 +85,7 @@ public class HimagarApp extends JFrame {
     private final JTextField farmerField = new JTextField(16);
     private final JTextField phoneField = new JTextField(16);
     private final JTextField weightField = new JTextField(16);
+    private final JTextField rateField = new JTextField(16);
     private final JLabel previewLabel = new JLabel(" ");
     private final List<CropEntry> pendingCrops = new ArrayList<>();
     private final DefaultListModel<String> pendingModel = new DefaultListModel<>();
@@ -97,13 +100,14 @@ public class HimagarApp extends JFrame {
     private final JLabel statusLabel = new JLabel();
     private final JButton themeButton = new JButton();
 
-    public HimagarApp(StorageFacility facility) {
-        this(facility, false);
+    public HimagarApp(StorageFacility facility, PriceList priceList) {
+        this(facility, priceList, false);
     }
 
     /** OVERLOADED constructor: used when the language changes, to keep the theme. */
-    public HimagarApp(StorageFacility facility, boolean darkMode) {
+    public HimagarApp(StorageFacility facility, PriceList priceList, boolean darkMode) {
         this.facility = facility;
+        this.priceList = priceList;
         this.darkMode = darkMode;
         setTitle(Messages.get("app.title"));
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -146,7 +150,13 @@ public class HimagarApp extends JFrame {
         languageButton.addActionListener(e -> switchLanguage());
         themeButton.setText(Messages.get(darkMode ? "btn.light" : "btn.dark"));
         themeButton.addActionListener(e -> toggleTheme());
+        JButton priceButton = new JButton(Messages.get("btn.prices"));
+        priceButton.addActionListener(e -> {
+            new PriceListDialog(this, priceList).setVisible(true);
+            fillRate(); // show the new price in the form
+        });
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
+        right.add(priceButton);
         right.add(languageButton);
         right.add(themeButton);
 
@@ -217,7 +227,8 @@ public class HimagarApp extends JFrame {
 
         addRow(form, g, 4, Messages.get("form.cropType"), typeBox);
         addRow(form, g, 5, Messages.get("form.cropName"), cropNameField);
-        addRow(form, g, 6, Messages.get("form.weight"), weightField);
+        addRow(form, g, 6, Messages.get("form.rate"), rateField);
+        addRow(form, g, 7, Messages.get("form.weight"), weightField);
 
         cropNameField.putClientProperty("JTextField.placeholderText", Messages.get("form.cropHint"));
         phoneField.putClientProperty("JTextField.placeholderText", "01XXXXXXXXX");
@@ -225,11 +236,17 @@ public class HimagarApp extends JFrame {
         typeBox.addActionListener(e -> updateCropNameField());
         weightField.addActionListener(e -> addCrop());   // Enter in the weight box adds the crop
         cropNameField.addActionListener(e -> weightField.requestFocus());
+        // when the crop name changes, put its price from the price list in the rate box
+        cropNameField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e)  { fillRate(); }
+            @Override public void removeUpdate(DocumentEvent e)  { fillRate(); }
+            @Override public void changedUpdate(DocumentEvent e) { fillRate(); }
+        });
         updateCropNameField();
 
         JButton addButton = new JButton(Messages.get("form.addCrop"));
         addButton.addActionListener(e -> addCrop());
-        g.gridx = 0; g.gridy = 7; g.gridwidth = 2;
+        g.gridx = 0; g.gridy = 8; g.gridwidth = 2;
         form.add(addButton, g);
 
         pendingList.setVisibleRowCount(4);
@@ -237,7 +254,7 @@ public class HimagarApp extends JFrame {
         listPane.setPreferredSize(new Dimension(300, 110));
         listPane.setMinimumSize(new Dimension(200, 90)); // GridBag shrinks to this when space is short
         listPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        g.gridy = 8;
+        g.gridy = 9;
         g.weighty = 1;                       // the list takes the spare height
         g.fill = GridBagConstraints.BOTH;
         form.add(listPane, g);
@@ -245,7 +262,7 @@ public class HimagarApp extends JFrame {
         g.fill = GridBagConstraints.HORIZONTAL;
 
         previewLabel.setForeground(mutedColor());
-        g.gridy = 9;
+        g.gridy = 10;
         form.add(previewLabel, g);
 
         JButton removeButton = new JButton(Messages.get("form.removeCrop"));
@@ -255,14 +272,14 @@ public class HimagarApp extends JFrame {
         JPanel smallButtons = new JPanel(new GridLayout(1, 2, 6, 0));
         smallButtons.add(removeButton);
         smallButtons.add(clearButton);
-        g.gridy = 10;
+        g.gridy = 11;
         form.add(smallButtons, g);
 
         JButton storeButton = new JButton(Messages.get("form.storeAll"));
         storeButton.setFont(storeButton.getFont().deriveFont(Font.BOLD));
         storeButton.addActionListener(e -> handleCheckIn());
         getRootPane().setDefaultButton(storeButton);
-        g.gridy = 11;
+        g.gridy = 12;
         g.insets = new Insets(10, 4, 4, 4);
         form.add(storeButton, g);
 
@@ -309,7 +326,8 @@ public class HimagarApp extends JFrame {
         // set on the columns (not as a default) so it survives a theme change
         table.getColumnModel().getColumn(4).setCellRenderer(new NumberRenderer());
         table.getColumnModel().getColumn(6).setCellRenderer(new NumberRenderer());
-        int[] widths = {70, 90, 140, 120, 100, 55, 105, 105};
+        table.getColumnModel().getColumn(7).setCellRenderer(new NumberRenderer());
+        int[] widths = {65, 85, 130, 115, 95, 50, 70, 100, 95};
         for (int c = 0; c < widths.length; c++) {
             table.getColumnModel().getColumn(c).setPreferredWidth(widths[c]);
         }
@@ -353,6 +371,13 @@ public class HimagarApp extends JFrame {
         if (potatoSelected()) {
             cropNameField.setText("");
         }
+        fillRate();
+    }
+
+    /** Puts the price-list price for the chosen crop in the rate box. The user may change it. */
+    private void fillRate() {
+        String crop = potatoSelected() ? PotatoLot.LABEL : cropNameField.getText();
+        rateField.setText(String.format(Locale.US, "%.2f", priceList.priceFor(crop)));
     }
 
     /** Shows how many crops are in the list, their total weight and total rent. */
@@ -360,7 +385,7 @@ public class HimagarApp extends JFrame {
         pendingModel.clear();
         for (CropEntry c : pendingCrops) {
             pendingModel.addElement(Format.crop(c.cropName()) + " · " + Format.kg(c.weightKg())
-                    + " · " + Format.money(c.rent()));
+                    + " × " + Format.number(c.ratePerKg()) + " = " + Format.money(c.rent()));
         }
         if (pendingCrops.isEmpty()) {
             previewLabel.setText(Messages.get("form.noCrops"));
@@ -390,7 +415,20 @@ public class HimagarApp extends JFrame {
             showError(Messages.get("err.weightPositive"));
             return false;
         }
-        pendingCrops.add(new CropEntry(potatoSelected(), cropNameField.getText(), weight));
+        double rate;
+        try {
+            rate = Double.parseDouble(rateField.getText().trim());
+        } catch (NumberFormatException ex) {
+            showError(Messages.get("err.rateNumber"));
+            rateField.requestFocus();
+            return false;
+        }
+        if (rate <= 0) {
+            showError(Messages.get("err.ratePositive"));
+            return false;
+        }
+        String cropName = potatoSelected() ? "" : priceList.nameFor(cropNameField.getText());
+        pendingCrops.add(new CropEntry(potatoSelected(), cropName, weight, rate));
         weightField.setText("");
         cropNameField.setText("");
         updateSummary();
@@ -572,7 +610,7 @@ public class HimagarApp extends JFrame {
     private void switchLanguage() {
         Messages.toggle();
         ThemeManager.apply(darkMode); // re-applies the font size for the new language
-        HimagarApp next = new HimagarApp(facility, darkMode);
+        HimagarApp next = new HimagarApp(facility, priceList, darkMode);
         next.setBounds(getBounds());
         next.setVisible(true);
         dispose();
@@ -639,7 +677,7 @@ public class HimagarApp extends JFrame {
      */
     static class LotTableModel extends AbstractTableModel {
         private static final String[] COLUMN_KEYS =
-                {"col.id", "col.crop", "col.farmer", "col.phone", "col.weight", "col.sacks", "col.rent", "col.date"};
+                {"col.id", "col.crop", "col.farmer", "col.phone", "col.weight", "col.sacks", "col.rate", "col.rent", "col.date"};
         private final List<StoredCrop> lots = new ArrayList<>();
 
         void setLots(List<StoredCrop> newLots) {
@@ -659,7 +697,7 @@ public class HimagarApp extends JFrame {
         @Override
         public Class<?> getColumnClass(int c) {
             switch (c) {
-                case 4: case 6: return Double.class;
+                case 4: case 6: case 7: return Double.class;
                 case 5: return Integer.class;
                 default: return String.class;
             }
@@ -675,7 +713,8 @@ public class HimagarApp extends JFrame {
                 case 3: return lot.getPhone();
                 case 4: return lot.getWeightKg();
                 case 5: return lot.getSackCount();
-                case 6: return lot.getTotalRent();    // polymorphic call
+                case 6: return lot.rentPerKg();
+                case 7: return lot.getTotalRent();
                 default: return lot.getStoredOn().toString();
             }
         }
@@ -701,14 +740,16 @@ public class HimagarApp extends JFrame {
 
         SwingUtilities.invokeLater(() -> {
             StorageFacility facility;
+            PriceList priceList;
             try {
                 facility = new StorageFacility();
+                priceList = new PriceList(StorageFacility.defaultPriceFile());
             } catch (StorageException ex) {
                 JOptionPane.showMessageDialog(null, Messages.get("startup.error", ex.getMessage()),
                         Messages.get("msg.errorTitle"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
-            HimagarApp app = new HimagarApp(facility);
+            HimagarApp app = new HimagarApp(facility, priceList);
             app.setVisible(true);
             if (facility.getSkippedOnLoad() > 0) {
                 JOptionPane.showMessageDialog(app, Messages.get("startup.skipped", facility.getSkippedOnLoad()),

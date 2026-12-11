@@ -75,6 +75,10 @@
     border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .pending li button { min-height: 30px; padding: 2px 10px; color: var(--danger); }
   .footbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .note { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  .prow { display: grid; grid-template-columns: 1fr 110px 40px; gap: 6px; margin-bottom: 6px; }
+  .prow input { min-height: 38px; padding: 6px 10px; }
+  .prow button { min-height: 38px; padding: 0; color: var(--danger); }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .toolbar input { flex: 1 1 220px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -132,7 +136,7 @@
       <div class="bar" id="capBar"><div style="width:0"></div></div>
       <div class="lbl"><span id="capText">0 / 10,000 kg</span><span id="capFree"></span></div>
     </div>
-    <div class="hbtns"><button id="langBtn" lang="bn">বাংলা</button><button id="themeBtn" aria-label="Toggle dark mode">🌙 Dark</button></div>
+    <div class="hbtns"><button id="pricesBtn" data-i18n="prices">Price List</button><button id="langBtn" lang="bn">বাংলা</button><button id="themeBtn" aria-label="Toggle dark mode">🌙 Dark</button></div>
   </header>
 
   <div class="grid">
@@ -152,6 +156,8 @@
         </div>
         <label for="crop" data-i18n="cropName">Crop name</label>
         <input id="crop" data-i18n-ph="cropHint" placeholder="Onion, Carrot, Tomato…" disabled autocomplete="off">
+        <label for="rate" data-i18n="rate">Rate (BDT/kg)</label>
+        <input id="rate" inputmode="decimal" autocomplete="off">
         <label for="weight" data-i18n="weight">Weight (kg)</label>
         <input id="weight" inputmode="decimal" data-i18n-ph="weightHint" placeholder="e.g. 500" autocomplete="off">
         <div class="rentpreview" id="preview"></div>
@@ -173,7 +179,7 @@
         <table>
           <thead><tr>
             <th data-i18n="colId">Lot ID</th><th data-i18n="colCrop">Crop</th><th data-i18n="colFarmer">Farmer</th><th data-i18n="colPhone">Phone</th>
-            <th class="num" data-i18n="colWeight">Weight (kg)</th><th class="num" data-i18n="colSacks">Sacks</th><th class="num" data-i18n="colRent">Rent (BDT)</th><th data-i18n="colDate">Stored on</th>
+            <th class="num" data-i18n="colWeight">Weight (kg)</th><th class="num" data-i18n="colSacks">Sacks</th><th class="num" data-i18n="colRate">Rate</th><th class="num" data-i18n="colRent">Rent (BDT)</th><th data-i18n="colDate">Stored on</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
@@ -207,6 +213,20 @@
   </div>
 </dialog>
 
+<dialog id="pricesDlg">
+  <div class="dlg">
+    <h3 data-i18n="pricesTitle">Price List</h3>
+    <p class="note" data-i18n="pricesNote">Crops not in this list use the "Other crops" rate.</p>
+    <div id="priceRows"></div>
+    <div class="err" id="priceErr" role="alert"></div>
+    <div class="actions">
+      <button id="priceAdd" data-i18n="pricesAdd">+ Add Crop</button>
+      <button id="priceCancel" data-i18n="cancel">Cancel</button>
+      <button id="priceSave" class="primary" data-i18n="save">Save</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="receiptDlg">
   <div class="dlg">
     <h3 data-i18n="receiptTitle">Check-Out Receipt</h3>
@@ -231,13 +251,23 @@
   const STORE_KEY = 'himagar.lots.v1';
   const THEME_KEY = 'himagar.theme';
   const LANG_KEY = 'himagar.lang';
+  const PRICE_KEY = 'himagar.prices';
+  const POTATO = 'Potato (Alu)', OTHER = 'Other crops';
+
+  // price list: crop name -> BDT per kg. A crop not in the list uses the OTHER price.
+  let prices = { [POTATO]: 6.00, [OTHER]: 7.50, Onion: 7.50, Carrot: 7.50, Tomato: 7.50 };
+  try { const p = JSON.parse(localStorage.getItem(PRICE_KEY)); if (p && p[POTATO] > 0 && p[OTHER] > 0) prices = p; } catch (e) {}
+  const findName = name => Object.keys(prices).find(k => k.toLowerCase() === name.trim().toLowerCase());
+  const priceFor = (type, crop) => type === 'POTATO' ? prices[POTATO] : prices[findName(crop || '')] ?? prices[OTHER];
 
   // ---------- words in English and Bangla ----------
   const I18N = {
     en: {
       title: 'Himagar Cold Storage Manager', subtitle: 'Farmer crop inventory & rent system (BDT)',
       storageUsed: 'Storage used', checkIn: 'Farmer Check-In', nextId: 'Next Lot ID:', cropType: 'Crop type',
-      potatoBtn: 'Potato · 6.00/kg', otherBtn: 'Other · 7.50/kg', cropName: 'Crop name', cropHint: 'Onion, Carrot, Tomato…',
+      potatoBtn: 'Potato (Alu)', otherBtn: 'Other crop', rate: 'Rate (BDT/kg)', colRate: 'Rate', prices: 'Price List',
+      pricesTitle: 'Price List', pricesNote: 'Crops not in this list use the "Other crops" rate.', pricesAdd: '+ Add Crop', save: 'Save',
+      otherCrops: 'Other crops', errRate: 'Please enter the rate as a number, for example 7.50', errRatePos: 'Rate must be more than 0 BDT/kg.', cropName: 'Crop name', cropHint: 'Onion, Carrot, Tomato…',
       farmerName: 'Farmer name', phone: 'Phone', weight: 'Weight (kg)', weightHint: 'e.g. 500', storeAll: 'Store All Crops', cropsTitle: 'Crops of this farmer', addCrop: '+ Add Crop', remove: 'Remove',
       summary: '{0} crop(s) · {1} · rent {2}', noCrops: 'No crops added yet. Fill in a crop and press Add.', errNoCrops: 'Add at least one crop first.',
       storedMany: 'Stored {0} crop(s) for {1} — {2}', checkoutFarmer: 'Check-Out All of This Farmer',
@@ -260,12 +290,14 @@
       saveFail: 'Could not save in this browser — data will be lost on reload.',
       rHead1: 'HIMAGAR COLD STORAGE', rHead2: 'Check-Out Receipt', rLot: 'Lot ID', rFarmer: 'Farmer', rPhone: 'Phone',
       rCrop: 'Crop', rStored: 'Stored on', rOut: 'Checked out', rWeight: 'Weight', rSacks: 'Sacks (bosta)', rRate: 'Rate',
-      rTotal: 'TOTAL RENT', rThanks: 'Thank you! Dhonnobad!', rate: '{0} BDT/kg'
+      rTotal: 'TOTAL RENT', rThanks: 'Thank you! Dhonnobad!', perKg: '{0} BDT/kg'
     },
     bn: {
       title: 'হিমাগার কোল্ড স্টোরেজ ম্যানেজার', subtitle: 'কৃষকের ফসল মজুত ও ভাড়ার হিসাব (টাকা)',
       storageUsed: 'ব্যবহৃত জায়গা', checkIn: 'কৃষকের ফসল জমা', nextId: 'পরের লট আইডি:', cropType: 'ফসলের ধরন',
-      potatoBtn: 'আলু · ৬.০০/কেজি', otherBtn: 'অন্য ফসল · ৭.৫০/কেজি', cropName: 'ফসলের নাম', cropHint: 'পেঁয়াজ, গাজর, টমেটো…',
+      potatoBtn: 'আলু', otherBtn: 'অন্য ফসল', rate: 'দাম (টাকা/কেজি)', colRate: 'দাম', prices: 'দামের তালিকা',
+      pricesTitle: 'দামের তালিকা', pricesNote: 'তালিকায় না থাকা ফসলের দাম "অন্য ফসল"-এর দামে ধরা হয়।', pricesAdd: '+ ফসল যোগ করুন', save: 'সেভ করুন',
+      otherCrops: 'অন্য ফসল', errRate: 'দাম সংখ্যায় লিখুন, যেমন 7.50', errRatePos: 'দাম ০ টাকার বেশি হতে হবে।', cropName: 'ফসলের নাম', cropHint: 'পেঁয়াজ, গাজর, টমেটো…',
       farmerName: 'কৃষকের নাম', phone: 'ফোন', weight: 'ওজন (কেজি)', weightHint: 'যেমন 500', storeAll: 'সব ফসল জমা রাখুন', cropsTitle: 'এই কৃষকের ফসল', addCrop: '+ ফসল যোগ করুন', remove: 'বাদ দিন',
       summary: '{0} টি ফসল · {1} · ভাড়া {2}', noCrops: 'এখনো কোনো ফসল যোগ হয়নি। ফসলের তথ্য দিয়ে যোগ করুন চাপুন।', errNoCrops: 'আগে অন্তত একটি ফসল যোগ করুন।',
       storedMany: '{1}-এর {0} টি ফসল জমা হয়েছে — {2}', checkoutFarmer: 'এই কৃষকের সব লট ফেরত দিন',
@@ -288,7 +320,7 @@
       saveFail: 'এই ব্রাউজারে সেভ করা যায়নি — রিলোড করলে ডেটা হারাবে।',
       rHead1: 'হিমাগার কোল্ড স্টোরেজ', rHead2: 'ফেরতের রসিদ', rLot: 'লট আইডি', rFarmer: 'কৃষক', rPhone: 'ফোন',
       rCrop: 'ফসল', rStored: 'জমার তারিখ', rOut: 'ফেরতের তারিখ', rWeight: 'ওজন', rSacks: 'বস্তা', rRate: 'হার',
-      rTotal: 'মোট ভাড়া', rThanks: 'ধন্যবাদ!', rate: 'কেজিপ্রতি {0} টাকা'
+      rTotal: 'মোট ভাড়া', rThanks: 'ধন্যবাদ!', perKg: 'কেজিপ্রতি {0} টাকা'
     }
   };
   let lang = 'en';
@@ -298,7 +330,8 @@
   const fmt = (n, d = 2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   const label = lot => lot.type === 'POTATO' ? t('potato') : lot.crop;
-  const rent = lot => lot.weight * RATES[lot.type];
+  const rateOf = lot => lot.rate ?? RATES[lot.type];   // older saved lots have no rate
+  const rent = lot => lot.weight * rateOf(lot);
   const sacks = lot => Math.ceil(lot.weight / KG_PER_SACK);
   const money = n => t('money', fmt(n));
 
@@ -341,6 +374,8 @@
     if (!f.weightText) return t('errWeightEmpty');
     if (!/^\d+(\.\d+)?$/.test(f.weightText)) return t('errWeightNum');
     if (f.weight <= 0) return t('errWeightPos');
+    if (!/^\d+(\.\d+)?$/.test(f.rateText)) return t('errRate');
+    if (f.rate <= 0) return t('errRatePos');
     return '';
   }
 
@@ -360,21 +395,28 @@
       crop: $('crop').value.trim(),
       farmer: $('farmer').value.trim(),
       phone: $('phone').value.trim(),
-      weightText, weight: parseFloat(weightText)
+      weightText, weight: parseFloat(weightText),
+      rateText: $('rate').value.trim(), rate: parseFloat($('rate').value)
     };
+  }
+
+  function fillRate() {
+    $('rate').value = priceFor(cropType, $('crop').value).toFixed(2);
+    updatePreview();
   }
 
   function updatePreview() {
     const w = parseFloat($('weight').value);
-    $('preview').textContent = w > 0 ? t('preview', Math.ceil(w / KG_PER_SACK), money(w * RATES[cropType])) : '';
+    const r = parseFloat($('rate').value) || 0;
+    $('preview').textContent = w > 0 && r > 0 ? t('preview', Math.ceil(w / KG_PER_SACK), money(w * r)) : '';
   }
 
   const pendingLabel = c => c.type === 'POTATO' ? t('potato') : c.crop;
   function renderPending() {
     $('pending').innerHTML = pending.map((c, i) => `
-      <li><span>${esc(pendingLabel(c))} · ${esc(t('kg', fmt(c.weight)))} · ${esc(money(c.weight * RATES[c.type]))}</span>
+      <li><span>${esc(pendingLabel(c))} · ${esc(t('kg', fmt(c.weight)))} × ${fmt(c.rate)} = ${esc(money(c.weight * c.rate))}</span>
       <button type="button" data-i="${i}">${esc(t('remove'))}</button></li>`).join('');
-    const kg = pending.reduce((s, c) => s + c.weight, 0), r = pending.reduce((s, c) => s + c.weight * RATES[c.type], 0);
+    const kg = pending.reduce((s, c) => s + c.weight, 0), r = pending.reduce((s, c) => s + c.weight * c.rate, 0);
     $('summary').textContent = pending.length ? t('summary', pending.length, t('kg', fmt(kg)), money(r)) : t('noCrops');
   }
   function addCrop() {
@@ -382,9 +424,9 @@
     const problem = validateCrop(f);
     $('err').textContent = problem;
     if (problem) return false;
-    pending.push({ type: f.type, crop: f.type === 'VEGETABLE' ? f.crop : '', weight: f.weight });
+    pending.push({ type: f.type, crop: f.type === 'VEGETABLE' ? (findName(f.crop) || f.crop) : '', weight: f.weight, rate: f.rate });
     $('weight').value = ''; $('crop').value = '';
-    updatePreview(); renderPending();
+    fillRate(); renderPending();
     (cropType === 'VEGETABLE' ? $('crop') : $('weight')).focus();
     return true;
   }
@@ -407,15 +449,15 @@
     $('rows').innerHTML = shown.length ? shown.map(l => `
       <tr data-id="${esc(l.id)}" class="${l.id === selectedId ? 'sel' : ''}">
         <td><b>${esc(l.id)}</b></td><td>${esc(label(l))}</td><td>${esc(l.farmer)}</td><td>${esc(l.phone)}</td>
-        <td class="num">${fmt(l.weight)}</td><td class="num">${sacks(l)}</td><td class="num">${fmt(rent(l))}</td><td>${esc(l.date)}</td>
+        <td class="num">${fmt(l.weight)}</td><td class="num">${sacks(l)}</td><td class="num">${fmt(rateOf(l))}</td><td class="num">${fmt(rent(l))}</td><td>${esc(l.date)}</td>
       </tr>`).join('')
-      : `<tr><td colspan="8" class="empty">${esc(lots.length ? t('noMatch') : t('emptyTable'))}</td></tr>`;
+      : `<tr><td colspan="9" class="empty">${esc(lots.length ? t('noMatch') : t('emptyTable'))}</td></tr>`;
 
     $('cards').innerHTML = shown.length ? shown.map(l => `
       <div class="lot ${l.id === selectedId ? 'sel' : ''}" data-id="${esc(l.id)}">
         <div class="top"><span>${esc(l.id)} · ${esc(label(l))}</span><span>${fmt(rent(l))} ৳</span></div>
         <div class="meta">${esc(l.farmer)} · ${esc(l.phone)}</div>
-        <div class="row"><span>${esc(t('kg', fmt(l.weight)))} · ${sacks(l)} ${esc(t('sacksUnit'))}</span><span class="meta">${esc(l.date)}</span></div>
+        <div class="row"><span>${esc(t('kg', fmt(l.weight)))} × ${fmt(rateOf(l))} · ${sacks(l)} ${esc(t('sacksUnit'))}</span><span class="meta">${esc(l.date)}</span></div>
       </div>`).join('')
       : `<div class="empty">${esc(lots.length ? t('noMatch') : t('emptyCards'))}</div>`;
 
@@ -443,7 +485,7 @@
     $('langBtn').lang = lang === 'bn' ? 'en' : 'bn';
     $('themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? t('light') : t('dark');
     $('err').textContent = '';
-    updatePreview();
+    fillRate();
     renderPending();
     render();
   }
@@ -461,10 +503,12 @@
     });
     $('crop').disabled = cropType !== 'VEGETABLE';
     if ($('crop').disabled) $('crop').value = ''; else $('crop').focus();
-    updatePreview();
+    fillRate();
   }));
 
   $('weight').addEventListener('input', updatePreview);
+  $('rate').addEventListener('input', updatePreview);
+  $('crop').addEventListener('input', fillRate);
 
   $('form').addEventListener('submit', e => {
     e.preventDefault();
@@ -477,7 +521,7 @@
     const totalKg = pending.reduce((s, c) => s + c.weight, 0), free = CAPACITY_KG - usedKg();
     if (totalKg > free) { $('err').textContent = t('errSpace', fmt(free), fmt(totalKg)); return; }   // all or nothing
     const ids = nextIds(pending.length);
-    const added = pending.map((c, i) => ({ id: ids[i], type: c.type, crop: c.crop, farmer: f.farmer, phone: f.phone, weight: c.weight, date: today() }));
+    const added = pending.map((c, i) => ({ id: ids[i], type: c.type, crop: c.crop, farmer: f.farmer, phone: f.phone, weight: c.weight, rate: c.rate, date: today() }));
     lots.push(...added);
     saveLots();
     pending = [];
@@ -534,12 +578,12 @@
       return head.concat([
         row('rLot', lot.id), row('rFarmer', lot.farmer), row('rPhone', lot.phone),
         row('rCrop', label(lot)), row('rStored', lot.date), row('rOut', today()), line,
-        row('rWeight', t('kg', fmt(lot.weight))), row('rSacks', sacks(lot)), row('rRate', t('rate', fmt(RATES[lot.type]))), line,
+        row('rWeight', t('kg', fmt(lot.weight))), row('rSacks', sacks(lot)), row('rRate', t('perKg', fmt(rateOf(lot)))), line,
         row('rTotal', money(rent(lot))), line, '   ' + t('rThanks')
       ]).join('\n');
     }
     const items = gone.flatMap(l => [`${l.id}  ${label(l)}  (${l.date})`,
-      `    ${t('kg', fmt(l.weight))} · ${sacks(l)} ${t('sacksUnit')} · ${t('rate', fmt(RATES[l.type]))} · ${money(rent(l))}`]);
+      `    ${t('kg', fmt(l.weight))} · ${sacks(l)} ${t('sacksUnit')} · ${t('perKg', fmt(rateOf(l)))} · ${money(rent(l))}`]);
     return head.concat([row('rFarmer', gone[0].farmer), row('rPhone', gone[0].phone), row('rOut', today()), line,
       t('rItems') + ':'], items, [line,
       row('rTotalWeight', t('kg', fmt(gone.reduce((s, l) => s + l.weight, 0)))),
@@ -551,15 +595,52 @@
   $('exportBtn').addEventListener('click', () => {
     if (!lots.length) { toast(t('nothingExport')); return; }
     const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-    const head = ['colId', 'colCrop', 'colFarmer', 'colPhone', 'colWeight', 'colSacks', 'colRent', 'colDate'].map(k => cell(t(k))).join(',');
+    const head = ['colId', 'colCrop', 'colFarmer', 'colPhone', 'colWeight', 'colSacks', 'colRate', 'colRent', 'colDate'].map(k => cell(t(k))).join(',');
     const csv = [head]
-      .concat(lots.map(l => [l.id, label(l), l.farmer, l.phone, l.weight, sacks(l), rent(l).toFixed(2), l.date].map(cell).join(',')))
+      .concat(lots.map(l => [l.id, label(l), l.farmer, l.phone, l.weight, sacks(l), rateOf(l), rent(l).toFixed(2), l.date].map(cell).join(',')))
       .join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     a.download = `himagar_${today()}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  // ---------- price list window ----------
+  function priceRow(name, price, fixed) {
+    return `<div class="prow"><input value="${esc(name)}" ${fixed ? 'readonly' : ''} aria-label="${esc(t('colCrop'))}">
+      <input value="${price}" inputmode="decimal" aria-label="${esc(t('colRate'))}">
+      ${fixed ? '<span></span>' : '<button type="button" aria-label="remove">✕</button>'}</div>`;
+  }
+  $('pricesBtn').addEventListener('click', () => {
+    const rest = Object.keys(prices).filter(k => k !== POTATO && k !== OTHER);
+    $('priceRows').innerHTML = priceRow(t('potato'), prices[POTATO], true) + priceRow(t('otherCrops'), prices[OTHER], true)
+      + rest.map(k => priceRow(k, prices[k], false)).join('');
+    $('priceErr').textContent = '';
+    $('pricesDlg').showModal();
+  });
+  $('priceRows').addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.parentElement.remove(); });
+  $('priceAdd').addEventListener('click', () => {
+    $('priceRows').insertAdjacentHTML('beforeend', priceRow('', prices[OTHER], false));
+    $('priceRows').lastElementChild.querySelector('input').focus();
+  });
+  $('priceCancel').addEventListener('click', () => $('pricesDlg').close());
+  $('priceSave').addEventListener('click', () => {
+    const next = {};
+    const rows = [...$('priceRows').querySelectorAll('.prow')];
+    for (let i = 0; i < rows.length; i++) {
+      const [nameIn, priceIn] = rows[i].querySelectorAll('input');
+      const name = i === 0 ? POTATO : i === 1 ? OTHER : nameIn.value.trim();
+      if (!name) continue;                                  // empty new row is ignored
+      if (!/^\d+(\.\d+)?$/.test(priceIn.value.trim())) { $('priceErr').textContent = t('errRate'); return; }
+      const price = parseFloat(priceIn.value);
+      if (price <= 0) { $('priceErr').textContent = t('errRatePos'); return; }
+      next[name] = price;
+    }
+    prices = next;
+    try { localStorage.setItem(PRICE_KEY, JSON.stringify(prices)); } catch (e) {}
+    $('pricesDlg').close();
+    fillRate();
   });
 
   // ---------- theme ----------

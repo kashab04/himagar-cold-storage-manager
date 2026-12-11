@@ -7,6 +7,7 @@ import com.himagar.model.CropEntry;
 import com.himagar.model.PotatoLot;
 import com.himagar.model.StoredCrop;
 import com.himagar.model.VegetableLot;
+import com.himagar.service.PriceList;
 import com.himagar.service.StorageFacility;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -152,9 +153,9 @@ class StorageFacilityTest {
         assertEquals("B-103", ids.get(2));
 
         List<StoredCrop> crops = List.of(
-                new CropEntry(true, "", 300).toLot(ids.get(0), "Rahim", "01711111111", DAY),
-                new CropEntry(false, "Onion", 200).toLot(ids.get(1), "Rahim", "01711111111", DAY),
-                new CropEntry(false, "Carrot", 100).toLot(ids.get(2), "Rahim", "01711111111", DAY));
+                new CropEntry(true, "", 300, 6.00).toLot(ids.get(0), "Rahim", "01711111111", DAY),
+                new CropEntry(false, "Onion", 200, 7.50).toLot(ids.get(1), "Rahim", "01711111111", DAY),
+                new CropEntry(false, "Carrot", 100, 7.50).toLot(ids.get(2), "Rahim", "01711111111", DAY));
         f.checkIn(crops);
         assertEquals(3, f.getLotCount());
         assertEquals(300 * 6 + 200 * 7.5 + 100 * 7.5, f.getTotalRentDue(), 0.001);
@@ -179,10 +180,51 @@ class StorageFacilityTest {
 
     @Test
     void cropEntryValidatesAndPicksTheRightClass() {
-        assertThrows(IllegalArgumentException.class, () -> new CropEntry(false, " ", 10));
-        assertThrows(IllegalArgumentException.class, () -> new CropEntry(true, "", 0));
-        assertTrue(new CropEntry(true, "", 10).toLot("B-1", "A", "0171111111", DAY) instanceof PotatoLot);
-        assertTrue(new CropEntry(false, "Onion", 10).toLot("B-2", "A", "0171111111", DAY) instanceof VegetableLot);
-        assertEquals(75.0, new CropEntry(false, "Onion", 10).rent(), 0.001);
+        assertThrows(IllegalArgumentException.class, () -> new CropEntry(false, " ", 10, 7.5));
+        assertThrows(IllegalArgumentException.class, () -> new CropEntry(true, "", 0, 6));
+        assertThrows(IllegalArgumentException.class, () -> new CropEntry(true, "", 10, 0));
+        assertTrue(new CropEntry(true, "", 10, 6).toLot("B-1", "A", "0171111111", DAY) instanceof PotatoLot);
+        assertTrue(new CropEntry(false, "Onion", 10, 8).toLot("B-2", "A", "0171111111", DAY) instanceof VegetableLot);
+        assertEquals(80.0, new CropEntry(false, "Onion", 10, 8).rent(), 0.001);
+    }
+
+    @Test
+    void eachLotKeepsItsOwnRate() throws Exception {
+        Path file = tempDir.resolve("data.csv");
+        StorageFacility f = new StorageFacility(10_000, file);
+        f.checkIn(new VegetableLot("B-101", "Rahim", "01711111111", 100, DAY, "Garlic", 9.00));
+        f.checkIn(new PotatoLot("B-102", "Karim", "01822222222", 100, DAY));        // normal rate
+        assertEquals(900.0, f.findById("B-101").getTotalRent(), 0.001);
+        assertEquals(6.00, f.findById("B-102").rentPerKg(), 0.001);
+
+        // the rate is saved in the file and comes back after a restart
+        StorageFacility again = new StorageFacility(10_000, file);
+        assertEquals(9.00, again.findById("B-101").rentPerKg(), 0.001);
+
+        // a file from the older version (no rate column) still loads with the normal rates
+        Files.writeString(file, "Type,LotID,Farmer,Phone,WeightKg,StoredOn,CropName\n"
+                + "VEGETABLE,B-201,Nur,01933333333,10.0,2026-12-01,Onion\n");
+        assertEquals(7.50, new StorageFacility(10_000, file).findById("B-201").rentPerKg(), 0.001);
+    }
+
+    @Test
+    void priceListGivesRatesAndIsSaved() throws Exception {
+        Path file = tempDir.resolve("prices.txt");
+        PriceList prices = new PriceList(file);
+        assertEquals(6.00, prices.priceFor("Potato (Alu)"), 0.001);
+        assertEquals(7.50, prices.priceFor("Mango"), 0.001);           // not in the list -> Other crops
+
+        Map<String, Double> changed = prices.getPrices();
+        changed.put("Onion", 8.00);
+        changed.put("Garlic", 10.00);
+        prices.setPrices(changed);
+        assertEquals(8.00, prices.priceFor("onion"), 0.001);           // upper/lower case does not matter
+
+        PriceList reloaded = new PriceList(file);
+        assertEquals(10.00, reloaded.priceFor("Garlic"), 0.001);
+
+        Map<String, Double> broken = reloaded.getPrices();
+        broken.remove(PriceList.OTHER);
+        assertThrows(IllegalArgumentException.class, () -> reloaded.setPrices(broken));
     }
 }

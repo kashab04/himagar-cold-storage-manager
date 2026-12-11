@@ -67,6 +67,10 @@ public class StorageFacility {
         return Paths.get(System.getProperty("user.home"), "HimagarManager", "himagar_data.csv");
     }
 
+    public static Path defaultPriceFile() {
+        return defaultDataFile().resolveSibling("himagar_prices.txt");
+    }
+
     // ------------------------------------------------------------- commands
 
     /** Stores one new lot. Each problem has its own exception type. */

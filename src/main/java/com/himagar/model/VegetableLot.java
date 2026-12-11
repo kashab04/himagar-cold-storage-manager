@@ -3,10 +3,10 @@ package com.himagar.model;
 import java.time.LocalDate;
 
 /**
- * A lot of a more sensitive crop: onion, carrot, tomato, etc.
+ * A lot of any other crop: onion, carrot, tomato, etc.
  *
  * INHERITANCE : extends StoredCrop and ADDS a new private field, cropName.
- * POLYMORPHISM: own rentPerKg() (7.50 BDT) and own label.
+ * POLYMORPHISM: own defaultRatePerKg() (7.50 BDT) and its own label.
  * super KEYWORD: describe() reuses the parent version with super.describe().
  */
 public class VegetableLot extends StoredCrop {
@@ -15,13 +15,20 @@ public class VegetableLot extends StoredCrop {
 
     private final String cropName;
 
+    /** Full constructor: the rate agreed for this lot. */
     public VegetableLot(String lotId, String farmerName, String phone, double weightKg,
-                        LocalDate storedOn, String cropName) {
-        super(lotId, farmerName, phone, weightKg, storedOn); // must be the first line
+                        LocalDate storedOn, String cropName, double ratePerKg) {
+        super(lotId, farmerName, phone, weightKg, storedOn, ratePerKg); // must be the first line
         this.cropName = requireText(cropName, "Crop name");
     }
 
-    /** Overloaded constructor: stored today. */
+    /** Overloaded: no rate given -> the normal rate for other crops. */
+    public VegetableLot(String lotId, String farmerName, String phone, double weightKg,
+                        LocalDate storedOn, String cropName) {
+        this(lotId, farmerName, phone, weightKg, storedOn, cropName, RATE);
+    }
+
+    /** Overloaded: stored today. */
     public VegetableLot(String lotId, String farmerName, String phone, double weightKg, String cropName) {
         this(lotId, farmerName, phone, weightKg, LocalDate.now(), cropName);
     }
@@ -31,7 +38,7 @@ public class VegetableLot extends StoredCrop {
     }
 
     @Override
-    public double rentPerKg() {
+    public double defaultRatePerKg() {
         return RATE;
     }
 

@@ -24,7 +24,7 @@ import java.util.List;
  */
 public class CsvRepository implements Repository<StoredCrop> {
 
-    private static final String HEADER = "Type,LotID,Farmer,Phone,WeightKg,StoredOn,CropName";
+    private static final String HEADER = "Type,LotID,Farmer,Phone,WeightKg,StoredOn,CropName,RatePerKg";
 
     private final Path file;
 
@@ -93,7 +93,8 @@ public class CsvRepository implements Repository<StoredCrop> {
                 escape(lot.getPhone()),
                 String.valueOf(lot.getWeightKg()),
                 lot.getStoredOn().toString(),
-                escape(lot.extraDetail()));
+                escape(lot.extraDetail()),
+                String.valueOf(lot.rentPerKg()));
     }
 
     /** The saved type code decides which subclass object to create. */
@@ -103,11 +104,14 @@ public class CsvRepository implements Repository<StoredCrop> {
         }
         double weight = Double.parseDouble(c.get(4));
         LocalDate date = LocalDate.parse(c.get(5));
+        boolean hasRate = c.size() > 7 && !c.get(7).isBlank(); // files from the older version have no rate
         switch (c.get(0)) {
             case "POTATO":
-                return new PotatoLot(c.get(1), c.get(2), c.get(3), weight, date);
+                double potatoRate = hasRate ? Double.parseDouble(c.get(7)) : PotatoLot.RATE;
+                return new PotatoLot(c.get(1), c.get(2), c.get(3), weight, date, potatoRate);
             case "VEGETABLE":
-                return new VegetableLot(c.get(1), c.get(2), c.get(3), weight, date, c.get(6));
+                double cropRate = hasRate ? Double.parseDouble(c.get(7)) : VegetableLot.RATE;
+                return new VegetableLot(c.get(1), c.get(2), c.get(3), weight, date, c.get(6), cropRate);
             default:
                 throw new IllegalArgumentException("Unknown type: " + c.get(0));
         }

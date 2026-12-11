@@ -33,9 +33,11 @@ public abstract class StoredCrop implements Billable, Comparable<StoredCrop> {
     private final String phone;
     private final double weightKg;
     private final LocalDate storedOn;
+    private final double ratePerKg;   // the rate agreed at check-in; a later price change does not touch it
 
     /** PROTECTED constructor: only subclasses can call it, through super(...). */
-    protected StoredCrop(String lotId, String farmerName, String phone, double weightKg, LocalDate storedOn) {
+    protected StoredCrop(String lotId, String farmerName, String phone, double weightKg, LocalDate storedOn,
+                         double ratePerKg) {
         this.lotId = requireText(lotId, "Lot ID");
         this.farmerName = requireText(farmerName, "Farmer name");
         this.phone = requireText(phone, "Phone number");
@@ -48,8 +50,12 @@ public abstract class StoredCrop implements Billable, Comparable<StoredCrop> {
         if (storedOn == null) {
             throw new IllegalArgumentException("Storage date is required.");
         }
+        if (Double.isNaN(ratePerKg) || ratePerKg <= 0) {
+            throw new IllegalArgumentException("Rate must be more than 0 BDT/kg.");
+        }
         this.weightKg = weightKg;
         this.storedOn = storedOn;
+        this.ratePerKg = ratePerKg;
         objectsCreated++;
     }
 
@@ -78,18 +84,23 @@ public abstract class StoredCrop implements Billable, Comparable<StoredCrop> {
         return (int) Math.ceil(weightKg / KG_PER_SACK);
     }
 
-    /**
-     * Same formula for every crop; the RATE comes from the subclass.
-     * This is RUNTIME POLYMORPHISM: rentPerKg() is decided by the real object type.
-     */
+    /** The rate this lot was stored at (BDT per kg). final: no subclass can change how it is read. */
+    public final double rentPerKg() {
+        return ratePerKg;
+    }
+
+    /** Same formula for every crop: weight x the lot's own agreed rate. */
     @Override
     public double getTotalRent() {
-        return weightKg * rentPerKg();
+        return weightKg * ratePerKg;
     }
 
     // ------------------------------------------------------- abstract methods
-    /** Rent per kg in BDT. */
-    public abstract double rentPerKg();
+    /**
+     * The crop type's normal rate when no other rate is given.
+     * RUNTIME POLYMORPHISM: PotatoLot answers 6.00, VegetableLot answers 7.50.
+     */
+    public abstract double defaultRatePerKg();
 
     /** Name shown to the user, e.g. "Potato (Alu)" or "Onion". */
     public abstract String cropLabel();

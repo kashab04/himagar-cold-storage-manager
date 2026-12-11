@@ -41,7 +41,8 @@ Data is saved in your own browser. Use **⬇ CSV** to download a copy.
 
 | Feature | Details |
 |---|---|
-| Crop check-in | Potato at **6.00 BDT/kg**, other crops (onion, carrot, tomato…) at **7.50 BDT/kg** |
+| Crop check-in | Rent per kg comes from the price list (default: potato **6.00 BDT/kg**, other crops **7.50 BDT/kg**) |
+| Price list | Set a different price for every crop and add new crops; the rate can also be changed for a single lot. Each lot keeps the rate it was stored at |
 | Many crops at once | Enter the farmer once, add as many crops as needed, and store them together; each crop gets its own lot ID |
 | Farmer check-out | Give back all of one farmer's lots together, with one combined receipt and totals |
 | Auto Lot ID | `B-101`, `B-102`, `B-103` … generated automatically |
@@ -76,7 +77,7 @@ Windows `.exe` (PowerShell, uses `jpackage`):
 .\build-exe.ps1           # output: dist\HimagarManager\HimagarManager.exe
 ```
 
-Data is stored at `~/HimagarManager/himagar_data.csv`.
+Data is stored at `~/HimagarManager/himagar_data.csv`, and the price list at `~/HimagarManager/himagar_prices.txt`.
 
 ---
 
@@ -99,12 +100,14 @@ src/main/java/com/himagar/
 │   ├── Repository.java            generic storage interface Repository<T>
 │   └── CsvRepository.java         CSV file implementation
 ├── service/
-│   └── StorageFacility.java       check-in, check-out, search, sort, reports
+│   ├── StorageFacility.java       check-in, check-out, search, sort, reports
+│   └── PriceList.java             crop -> price per kg, saved in a text file
 ├── i18n/
 │   └── Messages.java              English / Bangla text (ResourceBundle)
 └── ui/
     ├── HimagarApp.java            main window, table model, main()
     ├── ReceiptDialog.java         receipt window (save as .txt / print)
+    ├── PriceListDialog.java       window to edit the price list
     ├── Format.java                numbers, money and crop names for the screen
     └── ThemeManager.java          light / dark theme
 src/main/resources/com/himagar/i18n/
@@ -127,7 +130,7 @@ docs/
 | **Encapsulation** | `private final` fields + getters in `StoredCrop`; validation in the constructor; `getAllLots()` returns a read-only copy |
 | **Abstraction** | abstract class `StoredCrop` (abstract `rentPerKg()`, `cropLabel()`, `typeCode()`); interfaces `Billable` and `Repository<T>` |
 | **Inheritance** | `PotatoLot` and `VegetableLot` extend `StoredCrop`; custom exceptions extend `StorageException`; `ReceiptDialog` extends `JDialog` |
-| **Runtime polymorphism** | `getTotalRent()` calls the subclass's `rentPerKg()`; one `List<StoredCrop>` holds both lot types |
+| **Runtime polymorphism** | `defaultRatePerKg()`, `cropLabel()`, `typeCode()` and `describe()` answer differently for `PotatoLot` and `VegetableLot`; one `List<StoredCrop>` holds both types |
 | **Compile-time polymorphism** | overloaded constructors (`PotatoLot`, `StorageFacility`) and methods (`checkOut(String)` / `checkOut(StoredCrop)`, `search(...)`) |
 | **Interfaces & default methods** | `Billable.getFormattedRent()` |
 | **Overriding `Object` methods** | `equals()`, `hashCode()`, `toString()` in `StoredCrop` |
