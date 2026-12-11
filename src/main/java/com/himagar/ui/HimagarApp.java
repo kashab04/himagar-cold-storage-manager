@@ -1,6 +1,9 @@
 package com.himagar.ui;
 
+import com.himagar.exception.CapacityExceededException;
+import com.himagar.exception.DuplicateLotException;
 import com.himagar.exception.StorageException;
+import com.himagar.i18n.Messages;
 import com.himagar.model.PotatoLot;
 import com.himagar.model.StoredCrop;
 import com.himagar.model.VegetableLot;
@@ -51,15 +54,16 @@ import java.util.Map;
  *
  * GUI + EVENT HANDLING: buttons use lambdas, the search box uses an
  * ANONYMOUS CLASS, and the table uses a NESTED CLASS (LotTableModel).
+ * All visible text comes from Messages (English or Bangla).
  */
 public class HimagarApp extends JFrame {
 
-    private static final String POTATO = "Potato (Alu) - 6.00 BDT/kg";
-    private static final String OTHER = "Other crop - 7.50 BDT/kg";
-    private static final String[] SORT_OPTIONS = {"Lot ID", "Highest rent", "Farmer name"};
+    private static final int TYPE_POTATO = 0;   // index in the crop type box
+    private static final int SORT_RENT = 1;     // index in the sort box
+    private static final int SORT_FARMER = 2;
 
     private final StorageFacility facility;
-    private boolean darkMode = false;
+    private boolean darkMode;
 
     // summary cards
     private final JLabel lotsValue = new JLabel();
@@ -70,7 +74,8 @@ public class HimagarApp extends JFrame {
 
     // form
     private final JLabel nextIdLabel = new JLabel();
-    private final JComboBox<String> typeBox = new JComboBox<>(new String[]{POTATO, OTHER});
+    private final JComboBox<String> typeBox =
+            new JComboBox<>(new String[]{Messages.get("form.typePotato"), Messages.get("form.typeOther")});
     private final JTextField cropNameField = new JTextField(16);
     private final JTextField farmerField = new JTextField(16);
     private final JTextField phoneField = new JTextField(16);
@@ -79,15 +84,22 @@ public class HimagarApp extends JFrame {
 
     // inventory
     private final JTextField searchField = new JTextField(18);
-    private final JComboBox<String> sortBox = new JComboBox<>(SORT_OPTIONS);
+    private final JComboBox<String> sortBox =
+            new JComboBox<>(new String[]{Messages.get("sort.id"), Messages.get("sort.rent"), Messages.get("sort.farmer")});
     private final LotTableModel tableModel = new LotTableModel();
     private final JTable table = new JTable(tableModel);
     private final JLabel statusLabel = new JLabel();
-    private final JButton themeButton = new JButton("Dark Mode");
+    private final JButton themeButton = new JButton();
 
     public HimagarApp(StorageFacility facility) {
+        this(facility, false);
+    }
+
+    /** OVERLOADED constructor: used when the language changes, to keep the theme. */
+    public HimagarApp(StorageFacility facility, boolean darkMode) {
         this.facility = facility;
-        setTitle("Himagar - Cold Storage Manager");
+        this.darkMode = darkMode;
+        setTitle(Messages.get("app.title"));
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(1150, 700));
 
@@ -115,16 +127,20 @@ public class HimagarApp extends JFrame {
         JPanel header = new JPanel(new BorderLayout());
         JPanel titles = new JPanel();
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
-        JLabel title = new JLabel("Himagar Cold Storage Manager");
+        JLabel title = new JLabel(Messages.get("header.title"));
         title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
-        JLabel subtitle = new JLabel("Farmer crop inventory, rent and check-out system (BDT)");
+        JLabel subtitle = new JLabel(Messages.get("header.subtitle"));
         subtitle.setForeground(mutedColor());
         titles.add(title);
         titles.add(Box.createVerticalStrut(2));
         titles.add(subtitle);
 
+        JButton languageButton = new JButton(Messages.get("btn.language"));
+        languageButton.addActionListener(e -> switchLanguage());
+        themeButton.setText(Messages.get(darkMode ? "btn.light" : "btn.dark"));
         themeButton.addActionListener(e -> toggleTheme());
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 6));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
+        right.add(languageButton);
         right.add(themeButton);
 
         header.add(titles, BorderLayout.WEST);
@@ -134,10 +150,10 @@ public class HimagarApp extends JFrame {
 
     private JPanel buildSummaryCards() {
         JPanel cards = new JPanel(new GridLayout(1, 4, 12, 0));
-        cards.add(card("Lots in storage", lotsValue, null));
-        cards.add(card("Space used", usedValue, capacityBar));
-        cards.add(card("Free space", freeValue, null));
-        cards.add(card("Total rent due", rentValue, null));
+        cards.add(card(Messages.get("card.lots"), lotsValue, null));
+        cards.add(card(Messages.get("card.used"), usedValue, capacityBar));
+        cards.add(card(Messages.get("card.free"), freeValue, null));
+        cards.add(card(Messages.get("card.rent"), rentValue, null));
         capacityBar.setPreferredSize(new Dimension(100, 8));
         return cards;
     }
@@ -168,7 +184,7 @@ public class HimagarApp extends JFrame {
     private JPanel buildForm() {
         JPanel form = new JPanel(new GridBagLayout());
         form.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Farmer Check-In"),
+                BorderFactory.createTitledBorder(Messages.get("form.title")),
                 BorderFactory.createEmptyBorder(8, 10, 10, 10)));
 
         GridBagConstraints g = new GridBagConstraints();
@@ -181,15 +197,15 @@ public class HimagarApp extends JFrame {
         form.add(nextIdLabel, g);
         g.gridwidth = 1;
 
-        addRow(form, g, 1, "Crop type", typeBox);
-        addRow(form, g, 2, "Crop name", cropNameField);
-        addRow(form, g, 3, "Farmer name", farmerField);
-        addRow(form, g, 4, "Phone", phoneField);
-        addRow(form, g, 5, "Weight (kg)", weightField);
+        addRow(form, g, 1, Messages.get("form.cropType"), typeBox);
+        addRow(form, g, 2, Messages.get("form.cropName"), cropNameField);
+        addRow(form, g, 3, Messages.get("form.farmer"), farmerField);
+        addRow(form, g, 4, Messages.get("form.phone"), phoneField);
+        addRow(form, g, 5, Messages.get("form.weight"), weightField);
 
-        cropNameField.putClientProperty("JTextField.placeholderText", "Onion, Carrot, Tomato...");
+        cropNameField.putClientProperty("JTextField.placeholderText", Messages.get("form.cropHint"));
         phoneField.putClientProperty("JTextField.placeholderText", "01XXXXXXXXX");
-        weightField.putClientProperty("JTextField.placeholderText", "e.g. 500");
+        weightField.putClientProperty("JTextField.placeholderText", Messages.get("form.weightHint"));
         typeBox.addActionListener(e -> {
             updateCropNameField();
             updatePreview();
@@ -201,7 +217,7 @@ public class HimagarApp extends JFrame {
         g.gridx = 0; g.gridy = 6; g.gridwidth = 2;
         form.add(previewLabel, g);
 
-        JButton storeButton = new JButton("Store Crop Lot");
+        JButton storeButton = new JButton(Messages.get("form.store"));
         storeButton.setFont(storeButton.getFont().deriveFont(Font.BOLD));
         storeButton.addActionListener(e -> handleCheckIn());
         getRootPane().setDefaultButton(storeButton); // Enter key stores
@@ -209,7 +225,7 @@ public class HimagarApp extends JFrame {
         g.insets = new Insets(12, 4, 4, 4);
         form.add(storeButton, g);
 
-        JButton clearButton = new JButton("Clear Form");
+        JButton clearButton = new JButton(Messages.get("form.clear"));
         clearButton.addActionListener(e -> clearForm());
         g.gridy = 8;
         g.insets = new Insets(2, 4, 4, 4);
@@ -217,7 +233,7 @@ public class HimagarApp extends JFrame {
 
         g.gridy = 9; g.weighty = 1;
         form.add(Box.createVerticalGlue(), g);
-        form.setPreferredSize(new Dimension(330, 10));
+        form.setPreferredSize(new Dimension(340, 10));
         return form;
     }
 
@@ -232,12 +248,12 @@ public class HimagarApp extends JFrame {
     private JPanel buildInventory() {
         JPanel panel = new JPanel(new BorderLayout(8, 8));
         panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Stored Inventory"),
+                BorderFactory.createTitledBorder(Messages.get("inv.title")),
                 BorderFactory.createEmptyBorder(6, 8, 8, 8)));
 
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        tools.add(new JLabel("Search:"));
-        searchField.putClientProperty("JTextField.placeholderText", "Farmer, lot ID, phone or crop");
+        tools.add(new JLabel(Messages.get("inv.search")));
+        searchField.putClientProperty("JTextField.placeholderText", Messages.get("inv.searchHint"));
         searchField.putClientProperty("JTextField.showClearButton", true);
         // ANONYMOUS INNER CLASS implementing the DocumentListener interface
         searchField.getDocument().addDocumentListener(new DocumentListener() {
@@ -247,7 +263,7 @@ public class HimagarApp extends JFrame {
         });
         tools.add(searchField);
         tools.add(Box.createHorizontalStrut(10));
-        tools.add(new JLabel("Sort by:"));
+        tools.add(new JLabel(Messages.get("inv.sortBy")));
         sortBox.addActionListener(e -> refreshTable());
         tools.add(sortBox);
 
@@ -260,12 +276,14 @@ public class HimagarApp extends JFrame {
         // set on the columns (not as a default) so it survives a theme change
         table.getColumnModel().getColumn(4).setCellRenderer(new NumberRenderer());
         table.getColumnModel().getColumn(6).setCellRenderer(new NumberRenderer());
-        table.getColumnModel().getColumn(0).setPreferredWidth(60);
-        table.getColumnModel().getColumn(2).setPreferredWidth(140);
+        int[] widths = {70, 90, 140, 120, 100, 55, 105, 105};
+        for (int c = 0; c < widths.length; c++) {
+            table.getColumnModel().getColumn(c).setPreferredWidth(widths[c]);
+        }
 
-        JButton reportButton = new JButton("Crop Report");
+        JButton reportButton = new JButton(Messages.get("btn.report"));
         reportButton.addActionListener(e -> showReport());
-        JButton checkOutButton = new JButton("Check-Out Selected Lot");
+        JButton checkOutButton = new JButton(Messages.get("btn.checkout"));
         checkOutButton.setFont(checkOutButton.getFont().deriveFont(Font.BOLD));
         checkOutButton.addActionListener(e -> handleCheckOut());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
@@ -282,7 +300,7 @@ public class HimagarApp extends JFrame {
         JPanel bar = new JPanel(new BorderLayout());
         statusLabel.setForeground(mutedColor());
         bar.add(statusLabel, BorderLayout.WEST);
-        JLabel data = new JLabel("Data file: " + StorageFacility.defaultDataFile());
+        JLabel data = new JLabel(Messages.get("status.dataFile", StorageFacility.defaultDataFile()));
         data.setForeground(mutedColor());
         bar.add(data, BorderLayout.EAST);
         return bar;
@@ -290,10 +308,13 @@ public class HimagarApp extends JFrame {
 
     // ================================================================== actions
 
+    private boolean potatoSelected() {
+        return typeBox.getSelectedIndex() == TYPE_POTATO;
+    }
+
     private void updateCropNameField() {
-        boolean other = OTHER.equals(typeBox.getSelectedItem());
-        cropNameField.setEnabled(other);
-        if (!other) {
+        cropNameField.setEnabled(!potatoSelected());
+        if (potatoSelected()) {
             cropNameField.setText("");
         }
     }
@@ -301,45 +322,74 @@ public class HimagarApp extends JFrame {
     private void updatePreview() {
         try {
             double w = Double.parseDouble(weightField.getText().trim());
-            double rate = POTATO.equals(typeBox.getSelectedItem()) ? PotatoLot.RATE : VegetableLot.RATE;
-            previewLabel.setText(w > 0
-                    ? String.format(Locale.US, "≈ %d sacks · rent %,.2f BDT", (int) Math.ceil(w / StoredCrop.KG_PER_SACK), w * rate)
-                    : " ");
+            double rate = potatoSelected() ? PotatoLot.RATE : VegetableLot.RATE;
+            int sacks = (int) Math.ceil(w / StoredCrop.KG_PER_SACK);
+            previewLabel.setText(w > 0 ? Messages.get("form.preview", sacks, Format.money(w * rate)) : " ");
         } catch (NumberFormatException e) {
             previewLabel.setText(" ");
         }
     }
 
+    /** Checks the form first, so the error message is in the chosen language. */
+    private String checkForm() {
+        if (farmerField.getText().isBlank()) {
+            return Messages.get("err.farmerEmpty");
+        }
+        String phone = phoneField.getText().trim();
+        if (phone.isEmpty()) {
+            return Messages.get("err.phoneEmpty");
+        }
+        if (!phone.matches("[0-9+\\- ]{6,20}")) {
+            return Messages.get("err.phoneFormat");
+        }
+        if (!potatoSelected() && cropNameField.getText().isBlank()) {
+            return Messages.get("err.cropEmpty");
+        }
+        return null;
+    }
+
     private void handleCheckIn() {
+        String problem = checkForm();
+        if (problem != null) {
+            showError(problem);
+            return;
+        }
         double weight;
         try {
             weight = Double.parseDouble(weightField.getText().trim());
         } catch (NumberFormatException ex) {
-            showError("Please enter the weight as a number, for example 500 or 250.5");
+            showError(Messages.get("err.weightNumber"));
             weightField.requestFocus();
+            return;
+        }
+        if (weight <= 0) {
+            showError(Messages.get("err.weightPositive"));
             return;
         }
 
         try {
             String id = facility.nextLotId();
             // POLYMORPHISM: the variable type is StoredCrop, the object is a subclass
-            StoredCrop lot = POTATO.equals(typeBox.getSelectedItem())
+            StoredCrop lot = potatoSelected()
                     ? new PotatoLot(id, farmerField.getText(), phoneField.getText(), weight, LocalDate.now())
                     : new VegetableLot(id, farmerField.getText(), phoneField.getText(), weight,
                                        LocalDate.now(), cropNameField.getText());
             facility.checkIn(lot);
 
             JOptionPane.showMessageDialog(this,
-                    String.format(Locale.US, "Stored %s for %s.%nLot ID: %s%nWeight: %,.2f kg (%d sacks)%nRent: %s",
-                            lot.cropLabel(), lot.getFarmerName(), lot.getLotId(),
-                            lot.getWeightKg(), lot.getSackCount(), lot.getFormattedRent()),
-                    "Check-In Successful", JOptionPane.INFORMATION_MESSAGE);
+                    Messages.get("msg.checkInBody", Format.crop(lot), lot.getFarmerName(), lot.getLotId(),
+                            Format.kg(lot.getWeightKg()), lot.getSackCount(), Format.money(lot.getTotalRent())),
+                    Messages.get("msg.checkInTitle"), JOptionPane.INFORMATION_MESSAGE);
             clearForm();
             refresh();
-            statusLabel.setText("Stored lot " + lot.getLotId() + ".");
-        } catch (IllegalArgumentException ex) {   // unchecked: bad input
-            showError(ex.getMessage());
-        } catch (StorageException ex) {           // checked: duplicate, capacity, file problem
+            statusLabel.setText(Messages.get("status.stored", lot.getLotId()));
+        } catch (CapacityExceededException ex) {  // most specific exception first
+            showError(Messages.get("err.capacity", Format.number(ex.getFreeKg()), Format.number(ex.getNeededKg())));
+        } catch (DuplicateLotException ex) {
+            showError(Messages.get("err.duplicate", ex.getLotId()));
+        } catch (StorageException ex) {           // checked: file problem
+            showError(Messages.get("err.save", ex.getMessage()));
+        } catch (IllegalArgumentException ex) {   // unchecked: safety net from the model
             showError(ex.getMessage());
         }
     }
@@ -347,25 +397,24 @@ public class HimagarApp extends JFrame {
     private void handleCheckOut() {
         int viewRow = table.getSelectedRow();
         if (viewRow < 0) {
-            JOptionPane.showMessageDialog(this, "First click a row in the table to select a lot.",
-                    "No Lot Selected", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, Messages.get("msg.noSelection"),
+                    Messages.get("msg.noSelectionTitle"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         StoredCrop lot = tableModel.getLotAt(table.convertRowIndexToModel(viewRow));
         int answer = JOptionPane.showConfirmDialog(this,
-                "Check out lot " + lot.getLotId() + " (" + lot.cropLabel() + ", " + lot.getFarmerName()
-                        + ") and give it back to the farmer?",
-                "Confirm Check-Out", JOptionPane.YES_NO_OPTION);
+                Messages.get("msg.confirm", lot.getLotId(), Format.crop(lot), lot.getFarmerName()),
+                Messages.get("msg.confirmTitle"), JOptionPane.YES_NO_OPTION);
         if (answer != JOptionPane.YES_OPTION) {
             return;
         }
         try {
             facility.checkOut(lot);
             refresh();
-            statusLabel.setText("Checked out lot " + lot.getLotId() + ".");
+            statusLabel.setText(Messages.get("status.checkedOut", lot.getLotId()));
             new ReceiptDialog(this, lot).setVisible(true);
         } catch (StorageException ex) {
-            showError(ex.getMessage());
+            showError(Messages.get("err.save", ex.getMessage()));
         }
     }
 
@@ -373,55 +422,76 @@ public class HimagarApp extends JFrame {
         Map<String, Double> rent = facility.getRentByCrop();
         Map<String, Double> weight = facility.getWeightByCrop();
         if (rent.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No crops in storage yet.", "Crop Report", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, Messages.get("report.empty"),
+                    Messages.get("report.title"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append(String.format("%-16s %12s %16s%n", "Crop", "Weight (kg)", "Rent (BDT)"));
-        sb.append("-".repeat(46)).append('\n');
+        // a real table, so Bangla words line up as well as English ones
+        String[] cols = {Messages.get("report.crop"), Messages.get("report.weight"), Messages.get("report.rent")};
+        List<Object[]> rows = new ArrayList<>();
         for (Map.Entry<String, Double> e : rent.entrySet()) {
-            sb.append(String.format(Locale.US, "%-16s %,12.2f %,16.2f%n", e.getKey(), weight.get(e.getKey()), e.getValue()));
+            rows.add(new Object[]{Format.crop(e.getKey()), Format.number(weight.get(e.getKey())), Format.number(e.getValue())});
         }
-        sb.append("-".repeat(46)).append('\n');
-        sb.append(String.format(Locale.US, "%-16s %,12.2f %,16.2f%n", "TOTAL", facility.getUsedKg(), facility.getTotalRentDue()));
-        JTextArea area = new JTextArea(sb.toString());
-        area.setEditable(false);
-        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-        JOptionPane.showMessageDialog(this, new JScrollPane(area), "Crop Report", JOptionPane.PLAIN_MESSAGE);
+        rows.add(new Object[]{Messages.get("report.total"), Format.number(facility.getUsedKg()),
+                Format.number(facility.getTotalRentDue())});
+        JTable report = new JTable(rows.toArray(new Object[0][]), cols);
+        report.setEnabled(false);
+        report.setRowHeight(26);
+        DefaultTableCellRenderer right = new DefaultTableCellRenderer();
+        right.setHorizontalAlignment(SwingConstants.RIGHT);
+        report.getColumnModel().getColumn(1).setCellRenderer(right);
+        report.getColumnModel().getColumn(2).setCellRenderer(right);
+        JScrollPane pane = new JScrollPane(report);
+        pane.setPreferredSize(new Dimension(420, Math.min(320, 30 + 26 * rows.size())));
+        JOptionPane.showMessageDialog(this, pane, Messages.get("report.title"), JOptionPane.PLAIN_MESSAGE);
     }
 
     private void toggleTheme() {
         darkMode = !darkMode;
         ThemeManager.apply(darkMode);
-        themeButton.setText(darkMode ? "Light Mode" : "Dark Mode");
+        themeButton.setText(Messages.get(darkMode ? "btn.light" : "btn.dark"));
+    }
+
+    /** Rebuilds the window in the other language; data and theme stay the same. */
+    private void switchLanguage() {
+        Messages.toggle();
+        ThemeManager.apply(darkMode); // re-applies the font size for the new language
+        HimagarApp next = new HimagarApp(facility, darkMode);
+        next.setBounds(getBounds());
+        next.setVisible(true);
+        dispose();
     }
 
     // =========================================================== refresh helpers
 
     private void refresh() {
         refreshTable();
-        nextIdLabel.setText("Next Lot ID: " + facility.nextLotId());
+        nextIdLabel.setText(Messages.get("form.nextId", facility.nextLotId()));
         double used = facility.getUsedKg();
         double cap = facility.getCapacityKg();
         lotsValue.setText(String.valueOf(facility.getLotCount()));
-        usedValue.setText(String.format(Locale.US, "%,.1f kg (%.1f%%)", used, used / cap * 100));
-        freeValue.setText(String.format(Locale.US, "%,.1f kg", facility.getFreeSpaceKg()));
-        rentValue.setText(String.format(Locale.US, "%,.2f BDT", facility.getTotalRentDue()));
+        usedValue.setText(String.format(Locale.US, "%s (%.1f%%)", Format.kg(used), used / cap * 100));
+        freeValue.setText(Format.kg(facility.getFreeSpaceKg()));
+        rentValue.setText(Format.money(facility.getTotalRentDue()));
         capacityBar.setValue((int) Math.round(used / cap * 1000));
         if (statusLabel.getText().isEmpty()) {
-            statusLabel.setText("Ready. Capacity " + String.format(Locale.US, "%,.0f", cap) + " kg.");
+            statusLabel.setText(Messages.get("status.ready", String.format(Locale.US, "%,.0f", cap)));
         }
     }
 
     private void refreshTable() {
-        String sort = (String) sortBox.getSelectedItem();
+        String query = searchField.getText();
+        // typing the Bangla word for potato finds potato lots too
+        if (!query.isBlank() && Messages.get("crop.potato").contains(query.trim())) {
+            query = PotatoLot.LABEL;
+        }
         List<StoredCrop> rows;
-        if ("Highest rent".equals(sort)) {
-            rows = facility.search(searchField.getText(), StoredCrop.BY_RENT_DESC);
-        } else if ("Farmer name".equals(sort)) {
-            rows = facility.search(searchField.getText(), StoredCrop.BY_FARMER);
+        if (sortBox.getSelectedIndex() == SORT_RENT) {
+            rows = facility.search(query, StoredCrop.BY_RENT_DESC);
+        } else if (sortBox.getSelectedIndex() == SORT_FARMER) {
+            rows = facility.search(query, StoredCrop.BY_FARMER);
         } else {
-            rows = facility.search(searchField.getText());
+            rows = facility.search(query);
         }
         tableModel.setLots(rows);
     }
@@ -436,7 +506,7 @@ public class HimagarApp extends JFrame {
     }
 
     private void showError(String message) {
-        JOptionPane.showMessageDialog(this, message, "Cannot Continue", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, Messages.get("msg.errorTitle"), JOptionPane.ERROR_MESSAGE);
     }
 
     private static Color mutedColor() {
@@ -460,8 +530,8 @@ public class HimagarApp extends JFrame {
      * extends AbstractTableModel and overrides the methods JTable calls.
      */
     static class LotTableModel extends AbstractTableModel {
-        private static final String[] COLUMNS =
-                {"Lot ID", "Crop", "Farmer", "Phone", "Weight (kg)", "Sacks", "Rent (BDT)", "Stored On"};
+        private static final String[] COLUMN_KEYS =
+                {"col.id", "col.crop", "col.farmer", "col.phone", "col.weight", "col.sacks", "col.rent", "col.date"};
         private final List<StoredCrop> lots = new ArrayList<>();
 
         void setLots(List<StoredCrop> newLots) {
@@ -474,9 +544,9 @@ public class HimagarApp extends JFrame {
             return lots.get(row);
         }
 
-        @Override public int getRowCount()          { return lots.size(); }
-        @Override public int getColumnCount()       { return COLUMNS.length; }
-        @Override public String getColumnName(int c) { return COLUMNS[c]; }
+        @Override public int getRowCount()           { return lots.size(); }
+        @Override public int getColumnCount()        { return COLUMN_KEYS.length; }
+        @Override public String getColumnName(int c) { return Messages.get(COLUMN_KEYS[c]); }
 
         @Override
         public Class<?> getColumnClass(int c) {
@@ -492,7 +562,7 @@ public class HimagarApp extends JFrame {
             StoredCrop lot = lots.get(row);
             switch (col) {
                 case 0: return lot.getLotId();
-                case 1: return lot.cropLabel();       // polymorphic call
+                case 1: return Format.crop(lot);      // polymorphic call inside
                 case 2: return lot.getFarmerName();
                 case 3: return lot.getPhone();
                 case 4: return lot.getWeightKg();
@@ -511,7 +581,7 @@ public class HimagarApp extends JFrame {
 
         @Override
         protected void setValue(Object value) {
-            setText(value instanceof Double ? String.format(Locale.US, "%,.2f", (Double) value) : String.valueOf(value));
+            setText(value instanceof Double ? Format.number((Double) value) : String.valueOf(value));
         }
     }
 
@@ -526,16 +596,15 @@ public class HimagarApp extends JFrame {
             try {
                 facility = new StorageFacility();
             } catch (StorageException ex) {
-                JOptionPane.showMessageDialog(null, "Could not start: " + ex.getMessage(),
-                        "Startup Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(null, Messages.get("startup.error", ex.getMessage()),
+                        Messages.get("msg.errorTitle"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
             HimagarApp app = new HimagarApp(facility);
             app.setVisible(true);
             if (facility.getSkippedOnLoad() > 0) {
-                JOptionPane.showMessageDialog(app,
-                        facility.getSkippedOnLoad() + " broken line(s) in the data file were skipped.",
-                        "Data Warning", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(app, Messages.get("startup.skipped", facility.getSkippedOnLoad()),
+                        Messages.get("startup.warnTitle"), JOptionPane.WARNING_MESSAGE);
             }
         });
     }

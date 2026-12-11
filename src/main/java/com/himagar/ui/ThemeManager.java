@@ -4,8 +4,12 @@ import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
+import javax.swing.plaf.FontUIResource;
 import javax.swing.plaf.nimbus.NimbusLookAndFeel;
+import com.himagar.i18n.Messages;
+
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Window;
 
 /**
@@ -23,6 +27,9 @@ final class ThemeManager {
         if (!tryFlatLaf(dark)) {
             applyNimbus(dark);
         }
+        // Bangla letters need a slightly bigger size to read as clearly as English
+        UIManager.getLookAndFeelDefaults().put("defaultFont",
+                new FontUIResource(Font.SANS_SERIF, Font.PLAIN, Messages.isBangla() ? 15 : 13));
         for (Window w : Window.getWindows()) {
             SwingUtilities.updateComponentTreeUI(w);
         }

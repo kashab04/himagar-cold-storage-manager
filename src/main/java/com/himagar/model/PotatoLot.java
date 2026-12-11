@@ -12,6 +12,7 @@ import java.time.LocalDate;
 public class PotatoLot extends StoredCrop {
 
     public static final double RATE = 6.00;
+    public static final String LABEL = "Potato (Alu)";
 
     /** Full constructor. */
     public PotatoLot(String lotId, String farmerName, String phone, double weightKg, LocalDate storedOn) {
@@ -30,7 +31,7 @@ public class PotatoLot extends StoredCrop {
 
     @Override
     public String cropLabel() {
-        return "Potato (Alu)";
+        return LABEL;
     }
 
     @Override

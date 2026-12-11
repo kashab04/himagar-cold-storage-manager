@@ -1,5 +1,6 @@
 package com.himagar.ui;
 
+import com.himagar.i18n.Messages;
 import com.himagar.model.StoredCrop;
 
 import javax.swing.BorderFactory;
@@ -20,7 +21,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.util.Locale;
 
 /**
  * Check-out receipt window.
@@ -32,17 +32,20 @@ public class ReceiptDialog extends JDialog {
     private final StoredCrop lot;
 
     public ReceiptDialog(JFrame owner, StoredCrop lot) {
-        super(owner, "Check-Out Receipt", true); // true = modal
+        super(owner, Messages.get("receipt.title"), true); // true = modal
         this.lot = lot;
 
         area = new JTextArea(buildReceipt(lot));
         area.setEditable(false);
-        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        // monospaced keeps English columns straight; Bangla needs a normal font to draw well
+        area.setFont(Messages.isBangla()
+                ? area.getFont().deriveFont(14f)
+                : new Font(Font.MONOSPACED, Font.PLAIN, 13));
         area.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
 
-        JButton save = new JButton("Save as .txt");
-        JButton print = new JButton("Print");
-        JButton done = new JButton("Done");
+        JButton save = new JButton(Messages.get("receipt.save"));
+        JButton print = new JButton(Messages.get("receipt.print"));
+        JButton done = new JButton(Messages.get("receipt.done"));
         save.addActionListener(e -> saveToFile());
         print.addActionListener(e -> printReceipt());
         done.addActionListener(e -> dispose());
@@ -60,27 +63,34 @@ public class ReceiptDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
-    /** STATIC helper: builds the text, needs no object state, so it is easy to test. */
+    /** STATIC helper: builds the text in the current language. */
     public static String buildReceipt(StoredCrop lot) {
         String line = "----------------------------------------";
         return String.join("\n",
-                "        HIMAGAR COLD STORAGE",
-                "          Check-Out Receipt",
+                "        " + Messages.get("receipt.heading1"),
+                "          " + Messages.get("receipt.heading2"),
                 line,
-                String.format("Lot ID       : %s", lot.getLotId()),
-                String.format("Farmer       : %s", lot.getFarmerName()),
-                String.format("Phone        : %s", lot.getPhone()),
-                String.format("Crop         : %s", lot.cropLabel()),
-                String.format("Stored on    : %s", lot.getStoredOn()),
-                String.format("Checked out  : %s", LocalDate.now()),
+                row("receipt.lotId", lot.getLotId()),
+                row("receipt.farmer", lot.getFarmerName()),
+                row("receipt.phone", lot.getPhone()),
+                row("receipt.crop", Format.crop(lot)),
+                row("receipt.storedOn", lot.getStoredOn().toString()),
+                row("receipt.checkedOut", LocalDate.now().toString()),
                 line,
-                String.format(Locale.US, "Weight       : %,.2f kg", lot.getWeightKg()),
-                String.format("Sacks (bosta): %d", lot.getSackCount()),
-                String.format(Locale.US, "Rate         : %.2f BDT/kg", lot.rentPerKg()),
+                row("receipt.weight", Format.kg(lot.getWeightKg())),
+                row("receipt.sacks", String.valueOf(lot.getSackCount())),
+                row("receipt.rate", Messages.get("rate", Format.number(lot.rentPerKg()))),
                 line,
-                String.format("TOTAL RENT   : %s", lot.getFormattedRent()),
+                row("receipt.total", Format.money(lot.getTotalRent())),
                 line,
-                "      Thank you! Dhonnobad!");
+                "      " + Messages.get("receipt.thanks"));
+    }
+
+    private static String row(String key, String value) {
+        // English is padded into columns; Bangla letters have no fixed width, so no padding
+        return Messages.isBangla()
+                ? Messages.get(key) + ": " + value
+                : String.format("%-13s: %s", Messages.get(key), value);
     }
 
     /** FILE I/O: writes the receipt to a text file chosen by the user. */
@@ -93,10 +103,10 @@ public class ReceiptDialog extends JDialog {
         File file = chooser.getSelectedFile();
         try (PrintWriter out = new PrintWriter(file, StandardCharsets.UTF_8)) {
             out.println(area.getText());
-            JOptionPane.showMessageDialog(this, "Receipt saved to:\n" + file.getAbsolutePath());
+            JOptionPane.showMessageDialog(this, Messages.get("receipt.saved", file.getAbsolutePath()));
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Could not save: " + ex.getMessage(),
-                    "Save Failed", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, Messages.get("receipt.saveFailed", ex.getMessage()),
+                    Messages.get("receipt.failTitle"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -104,8 +114,8 @@ public class ReceiptDialog extends JDialog {
         try {
             area.print();
         } catch (PrinterException ex) {
-            JOptionPane.showMessageDialog(this, "Could not print: " + ex.getMessage(),
-                    "Print Failed", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, Messages.get("receipt.printFailed", ex.getMessage()),
+                    Messages.get("receipt.failTitle"), JOptionPane.ERROR_MESSAGE);
         }
     }
 }

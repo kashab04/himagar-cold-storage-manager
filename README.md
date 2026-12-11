@@ -10,6 +10,8 @@ Available as a **web app** (phones and computers) and a **Java desktop app**.
 |---|---|
 | ![Light mode](docs/light.png) | ![Dark mode](docs/dark.png) |
 
+![Bangla](docs/bangla.png)
+
 ---
 
 ## 🌐 Use it online (no install)
@@ -49,6 +51,7 @@ Data is saved in your own browser. Use **⬇ CSV** to download a copy.
 | Summary dashboard | Lots stored, space used, free space and total rent at a glance |
 | Auto save | Every change is saved to a CSV file and reloaded on the next start |
 | Light / Dark mode | Switch theme with one click |
+| English / বাংলা | Switch the whole app between English and Bangla with one click; the choice is remembered |
 
 ---
 
@@ -94,10 +97,16 @@ src/main/java/com/himagar/
 │   └── CsvRepository.java         CSV file implementation
 ├── service/
 │   └── StorageFacility.java       check-in, check-out, search, sort, reports
+├── i18n/
+│   └── Messages.java              English / Bangla text (ResourceBundle)
 └── ui/
     ├── HimagarApp.java            main window, table model, main()
     ├── ReceiptDialog.java         receipt window (save as .txt / print)
+    ├── Format.java                numbers, money and crop names for the screen
     └── ThemeManager.java          light / dark theme
+src/main/resources/com/himagar/i18n/
+├── messages.properties            English words
+└── messages_bn.properties         Bangla words
 src/test/java/com/himagar/
 └── StorageFacilityTest.java       JUnit 5 tests
 docs/
@@ -127,6 +136,7 @@ docs/
 | **Streams & lambdas** | `search()`, `getRentByCrop()` (`groupingBy`), `getUsedKg()` |
 | **File I/O** | `CsvRepository` (BufferedReader/Writer), receipt saved as `.txt` |
 | **GUI & events** | Swing, lambdas, anonymous `DocumentListener`, nested `LotTableModel extends AbstractTableModel` |
+| **Internationalization (i18n)** | `Messages` loads `messages.properties` or `messages_bn.properties` with `ResourceBundle` + `Locale`; the choice is saved with `java.util.prefs.Preferences` |
 | **Composition / loose coupling** | `StorageFacility` *has-a* `Repository<StoredCrop>`, injected through the constructor |
 
 ---

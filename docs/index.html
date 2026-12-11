@@ -39,6 +39,10 @@
   .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 4px 0; }
   .bar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
   .bar.warn > div { background: #d9822b; } .bar.full > div { background: var(--danger); }
+  .hbtns { display: flex; gap: 8px; }
+  html[lang="bn"] body { font-size: 16px; }
+  html[lang="bn"] label, html[lang="bn"] .cap .lbl, html[lang="bn"] .seg button, html[lang="bn"] footer { font-size: 14px; }
+  html[lang="bn"] th { font-size: 13px; letter-spacing: 0; }
   button {
     font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
     background: var(--card); color: var(--text); padding: 9px 14px; min-height: 40px;
@@ -89,6 +93,7 @@
   dialog::backdrop { background: rgba(0,0,0,.45); }
   .dlg { padding: 20px; }
   .dlg h3 { margin: 0 0 8px; }
+  html[lang="bn"] .receipt { font-family: inherit; font-size: 14px; }
   .receipt { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; background: var(--bg); border-radius: 10px; padding: 14px; white-space: pre-wrap; }
   .dlg .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
   .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(120px);
@@ -112,89 +117,89 @@
 <div class="wrap">
   <header>
     <div class="brand">
-      <h1>🥔 Himagar Cold Storage Manager</h1>
-      <p>Farmer crop inventory &amp; rent system (BDT)</p>
+      <h1>🥔 <span data-i18n="title">Himagar Cold Storage Manager</span></h1>
+      <p data-i18n="subtitle">Farmer crop inventory &amp; rent system (BDT)</p>
     </div>
     <div class="cap">
-      <div class="lbl"><span>Storage used</span><span id="capPct">0%</span></div>
+      <div class="lbl"><span data-i18n="storageUsed">Storage used</span><span id="capPct">0%</span></div>
       <div class="bar" id="capBar"><div style="width:0"></div></div>
       <div class="lbl"><span id="capText">0 / 10,000 kg</span><span id="capFree"></span></div>
     </div>
-    <button id="themeBtn" aria-label="Toggle dark mode">🌙 Dark</button>
+    <div class="hbtns"><button id="langBtn" lang="bn">বাংলা</button><button id="themeBtn" aria-label="Toggle dark mode">🌙 Dark</button></div>
   </header>
 
   <div class="grid">
     <section class="card" aria-labelledby="ciTitle">
-      <h2 id="ciTitle">Farmer Check-In</h2>
-      <div class="nextid">Next Lot ID: <span id="nextId">B-101</span></div>
+      <h2 id="ciTitle" data-i18n="checkIn">Farmer Check-In</h2>
+      <div class="nextid"><span data-i18n="nextId">Next Lot ID:</span> <span id="nextId">B-101</span></div>
       <form id="form" novalidate>
-        <label>Crop type</label>
+        <label data-i18n="cropType">Crop type</label>
         <div class="seg" role="radiogroup">
-          <button type="button" class="on" data-type="POTATO" role="radio" aria-checked="true">Potato · 6.00/kg</button>
-          <button type="button" data-type="VEGETABLE" role="radio" aria-checked="false">Other · 7.50/kg</button>
+          <button type="button" class="on" data-type="POTATO" role="radio" aria-checked="true" data-i18n="potatoBtn">Potato · 6.00/kg</button>
+          <button type="button" data-type="VEGETABLE" role="radio" aria-checked="false" data-i18n="otherBtn">Other · 7.50/kg</button>
         </div>
-        <label for="crop">Crop name</label>
-        <input id="crop" placeholder="Onion, Carrot, Tomato…" disabled autocomplete="off">
-        <label for="farmer">Farmer name</label>
+        <label for="crop" data-i18n="cropName">Crop name</label>
+        <input id="crop" data-i18n-ph="cropHint" placeholder="Onion, Carrot, Tomato…" disabled autocomplete="off">
+        <label for="farmer" data-i18n="farmerName">Farmer name</label>
         <input id="farmer" autocomplete="off">
-        <label for="phone">Phone</label>
+        <label for="phone" data-i18n="phone">Phone</label>
         <input id="phone" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="off">
-        <label for="weight">Weight (kg)</label>
-        <input id="weight" inputmode="decimal" placeholder="e.g. 500" autocomplete="off">
+        <label for="weight" data-i18n="weight">Weight (kg)</label>
+        <input id="weight" inputmode="decimal" data-i18n-ph="weightHint" placeholder="e.g. 500" autocomplete="off">
         <div class="rentpreview" id="preview"></div>
         <div class="err" id="err" role="alert"></div>
-        <button type="submit" class="primary" id="storeBtn">Store Crop Lot</button>
+        <button type="submit" class="primary" id="storeBtn" data-i18n="store">Store Crop Lot</button>
       </form>
     </section>
 
     <section class="card" aria-labelledby="invTitle">
-      <h2 id="invTitle">Stored Inventory</h2>
+      <h2 id="invTitle" data-i18n="inventory">Stored Inventory</h2>
       <div class="toolbar">
-        <input id="search" type="search" placeholder="Search farmer, lot ID, phone or crop">
-        <button id="exportBtn" title="Download all lots as a CSV file">⬇ CSV</button>
+        <input id="search" type="search" data-i18n-ph="searchHint" placeholder="Search farmer, lot ID, phone or crop">
+        <button id="exportBtn" data-i18n-title="csvTitle" title="Download all lots as a CSV file">⬇ CSV</button>
       </div>
       <div class="tablewrap">
         <table>
           <thead><tr>
-            <th>Lot ID</th><th>Crop</th><th>Farmer</th><th>Phone</th>
-            <th class="num">Weight (kg)</th><th class="num">Sacks</th><th class="num">Rent (BDT)</th><th>Stored on</th>
+            <th data-i18n="colId">Lot ID</th><th data-i18n="colCrop">Crop</th><th data-i18n="colFarmer">Farmer</th><th data-i18n="colPhone">Phone</th>
+            <th class="num" data-i18n="colWeight">Weight (kg)</th><th class="num" data-i18n="colSacks">Sacks</th><th class="num" data-i18n="colRent">Rent (BDT)</th><th data-i18n="colDate">Stored on</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
       <div class="cards" id="cards"></div>
       <div class="foot">
-        <span>Lots: <b id="lotCount">0</b> &nbsp;|&nbsp; Total rent due: <b id="rentDue">0.00</b> BDT</span>
-        <button id="checkoutBtn" class="primary">Check-Out Selected Lot</button>
+        <span><span data-i18n="lots">Lots:</span> <b id="lotCount">0</b> &nbsp;|&nbsp; <span data-i18n="rentDue">Total rent due:</span> <b id="rentDue">0.00</b></span>
+        <button id="checkoutBtn" class="primary" data-i18n="checkout">Check-Out Selected Lot</button>
       </div>
     </section>
   </div>
 
   <footer>
-    Data is saved in this browser only. &nbsp;·&nbsp;
-    Made by <a href="https://github.com/kashab04" target="_blank" rel="noopener">Kashab Saha</a> &nbsp;·&nbsp;
-    <a href="https://github.com/kashab04/himagar-cold-storage-manager" target="_blank" rel="noopener">Source code</a>
+    <span data-i18n="savedHere">Data is saved in this browser only.</span> &nbsp;·&nbsp;
+    <span data-i18n="madeBy">Made by</span> <a href="https://github.com/kashab04" target="_blank" rel="noopener">Kashab Saha</a> &nbsp;·&nbsp;
+    <a href="https://github.com/kashab04/himagar-cold-storage-manager" target="_blank" rel="noopener" data-i18n="source">Source code</a>
   </footer>
 </div>
 
 <dialog id="confirmDlg">
   <div class="dlg">
-    <h3>Confirm check-out</h3>
+    <h3 data-i18n="confirmTitle">Confirm check-out</h3>
     <p id="confirmText"></p>
     <div class="actions">
-      <button id="confirmNo">Cancel</button>
-      <button id="confirmYes" class="primary">Check out</button>
+      <button id="confirmNo" data-i18n="cancel">Cancel</button>
+      <button id="confirmYes" class="primary" data-i18n="checkOutBtn">Check out</button>
     </div>
   </div>
 </dialog>
 
 <dialog id="receiptDlg">
   <div class="dlg">
-    <h3>Check-Out Receipt</h3>
+    <h3 data-i18n="receiptTitle">Check-Out Receipt</h3>
     <div class="receipt" id="receiptText"></div>
     <div class="actions">
-      <button id="printBtn">🖨 Print</button>
-      <button id="receiptClose" class="primary">Done</button>
+      <button id="printBtn" data-i18n="print">🖨 Print</button>
+      <button id="receiptClose" class="primary" data-i18n="done">Done</button>
     </div>
   </div>
 </dialog>
@@ -211,12 +216,71 @@
   const RATES = { POTATO: 6.00, VEGETABLE: 7.50 };
   const STORE_KEY = 'himagar.lots.v1';
   const THEME_KEY = 'himagar.theme';
+  const LANG_KEY = 'himagar.lang';
+
+  // ---------- words in English and Bangla ----------
+  const I18N = {
+    en: {
+      title: 'Himagar Cold Storage Manager', subtitle: 'Farmer crop inventory & rent system (BDT)',
+      storageUsed: 'Storage used', checkIn: 'Farmer Check-In', nextId: 'Next Lot ID:', cropType: 'Crop type',
+      potatoBtn: 'Potato · 6.00/kg', otherBtn: 'Other · 7.50/kg', cropName: 'Crop name', cropHint: 'Onion, Carrot, Tomato…',
+      farmerName: 'Farmer name', phone: 'Phone', weight: 'Weight (kg)', weightHint: 'e.g. 500', store: 'Store Crop Lot',
+      inventory: 'Stored Inventory', searchHint: 'Search farmer, lot ID, phone or crop', csvTitle: 'Download all lots as a CSV file',
+      colId: 'Lot ID', colCrop: 'Crop', colFarmer: 'Farmer', colPhone: 'Phone', colWeight: 'Weight (kg)', colSacks: 'Sacks',
+      colRent: 'Rent (BDT)', colDate: 'Stored on', lots: 'Lots:', rentDue: 'Total rent due:', checkout: 'Check-Out Selected Lot',
+      savedHere: 'Data is saved in this browser only.', madeBy: 'Made by', source: 'Source code',
+      confirmTitle: 'Confirm check-out', cancel: 'Cancel', checkOutBtn: 'Check out', receiptTitle: 'Check-Out Receipt',
+      print: '🖨 Print', done: 'Done', dark: '🌙 Dark', light: '☀️ Light', langBtn: 'বাংলা',
+      potato: 'Potato (Alu)', money: '{0} BDT', kg: '{0} kg', free: 'free {0} kg',
+      preview: '≈ {0} sacks · Rent {1}', sacksUnit: 'sacks',
+      errFarmer: 'Farmer name cannot be empty.', errPhoneEmpty: 'Phone number cannot be empty.',
+      errPhone: 'Phone number can contain only digits, +, - and spaces.', errCrop: 'Crop name cannot be empty.',
+      errWeightEmpty: 'Please enter the weight.', errWeightNum: 'Please enter the weight as a number, for example 500 or 250.5',
+      errWeightPos: 'Weight must be more than 0 kg.', errSpace: 'Not enough space. Free: {0} kg, needed: {1} kg.',
+      noMatch: 'No lots match your search.', emptyTable: 'No crops stored yet. Use the check-in form to add one.', emptyCards: 'No crops stored yet.',
+      stored: 'Stored {0} for {1} — Lot {2}, rent {3}', selectFirst: 'First tap a lot in the list to select it.',
+      confirm: 'Check out lot {0} ({1}, {2}) and give it back to the farmer?', nothingExport: 'Nothing to export yet.',
+      saveFail: 'Could not save in this browser — data will be lost on reload.',
+      rHead1: 'HIMAGAR COLD STORAGE', rHead2: 'Check-Out Receipt', rLot: 'Lot ID', rFarmer: 'Farmer', rPhone: 'Phone',
+      rCrop: 'Crop', rStored: 'Stored on', rOut: 'Checked out', rWeight: 'Weight', rSacks: 'Sacks (bosta)', rRate: 'Rate',
+      rTotal: 'TOTAL RENT', rThanks: 'Thank you! Dhonnobad!', rate: '{0} BDT/kg'
+    },
+    bn: {
+      title: 'হিমাগার কোল্ড স্টোরেজ ম্যানেজার', subtitle: 'কৃষকের ফসল মজুত ও ভাড়ার হিসাব (টাকা)',
+      storageUsed: 'ব্যবহৃত জায়গা', checkIn: 'কৃষকের ফসল জমা', nextId: 'পরের লট আইডি:', cropType: 'ফসলের ধরন',
+      potatoBtn: 'আলু · ৬.০০/কেজি', otherBtn: 'অন্য ফসল · ৭.৫০/কেজি', cropName: 'ফসলের নাম', cropHint: 'পেঁয়াজ, গাজর, টমেটো…',
+      farmerName: 'কৃষকের নাম', phone: 'ফোন', weight: 'ওজন (কেজি)', weightHint: 'যেমন 500', store: 'ফসল জমা রাখুন',
+      inventory: 'মজুত তালিকা', searchHint: 'কৃষক, লট আইডি, ফোন বা ফসল খুঁজুন', csvTitle: 'সব লট CSV ফাইলে নামান',
+      colId: 'লট আইডি', colCrop: 'ফসল', colFarmer: 'কৃষক', colPhone: 'ফোন', colWeight: 'ওজন (কেজি)', colSacks: 'বস্তা',
+      colRent: 'ভাড়া (টাকা)', colDate: 'জমার তারিখ', lots: 'লট:', rentDue: 'মোট বকেয়া ভাড়া:', checkout: 'নির্বাচিত লট ফেরত দিন',
+      savedHere: 'ডেটা শুধু এই ব্রাউজারে সেভ থাকে।', madeBy: 'তৈরি করেছেন', source: 'সোর্স কোড',
+      confirmTitle: 'ফেরত নিশ্চিত করুন', cancel: 'বাতিল', checkOutBtn: 'ফেরত দিন', receiptTitle: 'ফেরতের রসিদ',
+      print: '🖨 প্রিন্ট', done: 'ঠিক আছে', dark: '🌙 ডার্ক', light: '☀️ লাইট', langBtn: 'English',
+      potato: 'আলু', money: '{0} টাকা', kg: '{0} কেজি', free: 'খালি {0} কেজি',
+      preview: '≈ {0} বস্তা · ভাড়া {1}', sacksUnit: 'বস্তা',
+      errFarmer: 'কৃষকের নাম খালি রাখা যাবে না।', errPhoneEmpty: 'ফোন নম্বর খালি রাখা যাবে না।',
+      errPhone: 'ফোন নম্বরে শুধু সংখ্যা, +, - আর স্পেস থাকতে পারে।', errCrop: 'ফসলের নাম খালি রাখা যাবে না।',
+      errWeightEmpty: 'ওজন লিখুন।', errWeightNum: 'ওজন সংখ্যায় লিখুন, যেমন 500 বা 250.5',
+      errWeightPos: 'ওজন ০ কেজির বেশি হতে হবে।', errSpace: 'যথেষ্ট জায়গা নেই। খালি: {0} কেজি, দরকার: {1} কেজি।',
+      noMatch: 'খোঁজার সাথে কোনো লট মেলেনি।', emptyTable: 'এখনো কোনো ফসল মজুত নেই। বাঁ পাশের ফর্ম দিয়ে যোগ করুন।', emptyCards: 'এখনো কোনো ফসল মজুত নেই।',
+      stored: '{1}-এর {0} জমা হয়েছে — লট {2}, ভাড়া {3}', selectFirst: 'আগে তালিকা থেকে একটি লট বাছাই করুন।',
+      confirm: 'লট {0} ({1}, {2}) কৃষককে ফেরত দেবেন?', nothingExport: 'নামানোর মতো কিছু নেই।',
+      saveFail: 'এই ব্রাউজারে সেভ করা যায়নি — রিলোড করলে ডেটা হারাবে।',
+      rHead1: 'হিমাগার কোল্ড স্টোরেজ', rHead2: 'ফেরতের রসিদ', rLot: 'লট আইডি', rFarmer: 'কৃষক', rPhone: 'ফোন',
+      rCrop: 'ফসল', rStored: 'জমার তারিখ', rOut: 'ফেরতের তারিখ', rWeight: 'ওজন', rSacks: 'বস্তা', rRate: 'হার',
+      rTotal: 'মোট ভাড়া', rThanks: 'ধন্যবাদ!', rate: 'কেজিপ্রতি {0} টাকা'
+    }
+  };
+  let lang = 'en';
+  try { lang = localStorage.getItem(LANG_KEY) === 'bn' ? 'bn' : 'en'; } catch (e) {}
+  const t = (key, ...args) => (I18N[lang][key] ?? I18N.en[key] ?? key).replace(/\{(\d)\}/g, (_, i) => args[+i]);
 
   const fmt = (n, d = 2) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const today = () => { const t = new Date(); return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-  const label = lot => lot.type === 'POTATO' ? 'Potato (Alu)' : lot.crop;
+  const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const label = lot => lot.type === 'POTATO' ? t('potato') : lot.crop;
   const rent = lot => lot.weight * RATES[lot.type];
   const sacks = lot => Math.ceil(lot.weight / KG_PER_SACK);
+  const money = n => t('money', fmt(n));
 
   // localStorage can be unavailable (private mode etc.) -> fall back to memory
   let memoryStore = null;
@@ -229,7 +293,7 @@
   }
   function saveLots() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(lots)); }
-    catch (e) { memoryStore = lots.slice(); toast('Could not save in this browser — data will be lost on reload.'); }
+    catch (e) { memoryStore = lots.slice(); toast(t('saveFail')); }
   }
 
   let lots = loadLots();
@@ -244,15 +308,15 @@
   };
 
   function validate(f) {
-    if (!f.farmer) return 'Farmer name cannot be empty.';
-    if (!f.phone) return 'Phone number cannot be empty.';
-    if (!/^[0-9+\- ]{6,20}$/.test(f.phone)) return 'Phone number can contain only digits, +, - and spaces.';
-    if (f.type === 'VEGETABLE' && !f.crop) return 'Crop name cannot be empty.';
-    if (!f.weightText) return 'Please enter the weight.';
-    if (!/^\d+(\.\d+)?$/.test(f.weightText)) return 'Please enter the weight as a number, for example 500 or 250.5';
-    if (f.weight <= 0) return 'Weight must be more than 0 kg.';
+    if (!f.farmer) return t('errFarmer');
+    if (!f.phone) return t('errPhoneEmpty');
+    if (!/^[0-9+\- ]{6,20}$/.test(f.phone)) return t('errPhone');
+    if (f.type === 'VEGETABLE' && !f.crop) return t('errCrop');
+    if (!f.weightText) return t('errWeightEmpty');
+    if (!/^\d+(\.\d+)?$/.test(f.weightText)) return t('errWeightNum');
+    if (f.weight <= 0) return t('errWeightPos');
     const free = CAPACITY_KG - usedKg();
-    if (f.weight > free) return `Not enough space. Free: ${fmt(free)} kg, needed: ${fmt(f.weight)} kg.`;
+    if (f.weight > free) return t('errSpace', fmt(free), fmt(f.weight));
     return '';
   }
 
@@ -261,8 +325,8 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function toast(msg) {
-    const t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 3200);
+    const el = $('toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
   function readForm() {
@@ -278,16 +342,15 @@
 
   function updatePreview() {
     const w = parseFloat($('weight').value);
-    $('preview').textContent = w > 0
-      ? `≈ ${Math.ceil(w / KG_PER_SACK)} sacks · Rent ${fmt(w * RATES[cropType])} BDT`
-      : '';
+    $('preview').textContent = w > 0 ? t('preview', Math.ceil(w / KG_PER_SACK), money(w * RATES[cropType])) : '';
   }
 
   function render() {
     const q = $('search').value.trim().toLowerCase();
     const shown = lots.filter(l => !q ||
       l.farmer.toLowerCase().includes(q) || l.id.toLowerCase().includes(q) ||
-      l.phone.includes(q) || label(l).toLowerCase().includes(q));
+      l.phone.includes(q) || label(l).toLowerCase().includes(q) ||
+      (l.type === 'POTATO' && (I18N.en.potato.toLowerCase().includes(q) || I18N.bn.potato.includes(q))));
 
     if (!lots.some(l => l.id === selectedId)) selectedId = null;
 
@@ -296,15 +359,15 @@
         <td><b>${esc(l.id)}</b></td><td>${esc(label(l))}</td><td>${esc(l.farmer)}</td><td>${esc(l.phone)}</td>
         <td class="num">${fmt(l.weight)}</td><td class="num">${sacks(l)}</td><td class="num">${fmt(rent(l))}</td><td>${esc(l.date)}</td>
       </tr>`).join('')
-      : `<tr><td colspan="8" class="empty">${lots.length ? 'No lots match your search.' : 'No crops stored yet. Use the check-in form to add one.'}</td></tr>`;
+      : `<tr><td colspan="8" class="empty">${esc(lots.length ? t('noMatch') : t('emptyTable'))}</td></tr>`;
 
     $('cards').innerHTML = shown.length ? shown.map(l => `
       <div class="lot ${l.id === selectedId ? 'sel' : ''}" data-id="${esc(l.id)}">
         <div class="top"><span>${esc(l.id)} · ${esc(label(l))}</span><span>${fmt(rent(l))} ৳</span></div>
         <div class="meta">${esc(l.farmer)} · ${esc(l.phone)}</div>
-        <div class="row"><span>${fmt(l.weight)} kg · ${sacks(l)} sacks</span><span class="meta">${esc(l.date)}</span></div>
+        <div class="row"><span>${esc(t('kg', fmt(l.weight)))} · ${sacks(l)} ${esc(t('sacksUnit'))}</span><span class="meta">${esc(l.date)}</span></div>
       </div>`).join('')
-      : `<div class="empty">${lots.length ? 'No lots match your search.' : 'No crops stored yet.'}</div>`;
+      : `<div class="empty">${esc(lots.length ? t('noMatch') : t('emptyCards'))}</div>`;
 
     const used = usedKg(), pct = used / CAPACITY_KG * 100;
     const bar = $('capBar');
@@ -312,12 +375,32 @@
     bar.classList.toggle('warn', pct >= 75 && pct < 95);
     bar.classList.toggle('full', pct >= 95);
     $('capPct').textContent = fmt(pct, 1) + '%';
-    $('capText').textContent = `${fmt(used, 1)} / ${fmt(CAPACITY_KG, 0)} kg`;
-    $('capFree').textContent = `free ${fmt(CAPACITY_KG - used, 1)} kg`;
+    $('capText').textContent = `${fmt(used, 1)} / ${t('kg', fmt(CAPACITY_KG, 0))}`;
+    $('capFree').textContent = t('free', fmt(CAPACITY_KG - used, 1));
     $('lotCount').textContent = lots.length;
-    $('rentDue').textContent = fmt(lots.reduce((s, l) => s + rent(l), 0));
+    $('rentDue').textContent = money(lots.reduce((s, l) => s + rent(l), 0));
     $('nextId').textContent = nextId();
   }
+
+  // ---------- language ----------
+  function applyLanguage() {
+    document.documentElement.lang = lang;
+    document.title = lang === 'bn' ? 'হিমাগার - কোল্ড স্টোরেজ ম্যানেজার' : 'Himagar - Cold Storage Manager';
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+    $('langBtn').textContent = t('langBtn');
+    $('langBtn').lang = lang === 'bn' ? 'en' : 'bn';
+    $('themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? t('light') : t('dark');
+    $('err').textContent = '';
+    updatePreview();
+    render();
+  }
+  $('langBtn').addEventListener('click', () => {
+    lang = lang === 'bn' ? 'en' : 'bn';
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    applyLanguage();
+  });
 
   // ---------- events ----------
   document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
@@ -344,7 +427,7 @@
     ['farmer', 'phone', 'weight', 'crop'].forEach(id => $(id).value = '');
     updatePreview();
     render();
-    toast(`Stored ${label(lot)} for ${lot.farmer} — Lot ${lot.id}, rent ${fmt(rent(lot))} BDT`);
+    toast(t('stored', label(lot), lot.farmer, lot.id, money(rent(lot))));
     $('farmer').focus();
   });
 
@@ -360,8 +443,8 @@
 
   $('checkoutBtn').addEventListener('click', () => {
     const lot = lots.find(l => l.id === selectedId);
-    if (!lot) { toast('First tap a lot in the list to select it.'); return; }
-    $('confirmText').textContent = `Check out lot ${lot.id} (${label(lot)}, ${lot.farmer}) and give it back to the farmer?`;
+    if (!lot) { toast(t('selectFirst')); return; }
+    $('confirmText').textContent = t('confirm', lot.id, label(lot), lot.farmer);
     $('confirmDlg').showModal();
   });
   $('confirmNo').addEventListener('click', () => $('confirmDlg').close());
@@ -374,12 +457,13 @@
     selectedId = null;
     render();
     const line = '-'.repeat(34);
+    const row = (k, v) => lang === 'bn' ? `${t(k)}: ${v}` : `${t(k).padEnd(13)}: ${v}`;
     $('receiptText').textContent = [
-      '    HIMAGAR COLD STORAGE', '      Check-Out Receipt', line,
-      `Lot ID       : ${lot.id}`, `Farmer       : ${lot.farmer}`, `Phone        : ${lot.phone}`,
-      `Crop         : ${label(lot)}`, `Stored on    : ${lot.date}`, `Checked out  : ${today()}`, line,
-      `Weight       : ${fmt(lot.weight)} kg`, `Sacks (bosta): ${sacks(lot)}`, `Rate         : ${fmt(RATES[lot.type])} BDT/kg`, line,
-      `TOTAL RENT   : ${fmt(rent(lot))} BDT`, line, '   Thank you! Dhonnobad!'
+      '    ' + t('rHead1'), '      ' + t('rHead2'), line,
+      row('rLot', lot.id), row('rFarmer', lot.farmer), row('rPhone', lot.phone),
+      row('rCrop', label(lot)), row('rStored', lot.date), row('rOut', today()), line,
+      row('rWeight', t('kg', fmt(lot.weight))), row('rSacks', sacks(lot)), row('rRate', t('rate', fmt(RATES[lot.type]))), line,
+      row('rTotal', money(rent(lot))), line, '   ' + t('rThanks')
     ].join('\n');
     $('receiptDlg').showModal();
   });
@@ -387,9 +471,10 @@
   $('printBtn').addEventListener('click', () => window.print());
 
   $('exportBtn').addEventListener('click', () => {
-    if (!lots.length) { toast('Nothing to export yet.'); return; }
+    if (!lots.length) { toast(t('nothingExport')); return; }
     const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-    const csv = ['Lot ID,Crop,Farmer,Phone,Weight (kg),Sacks,Rent (BDT),Stored On']
+    const head = ['colId', 'colCrop', 'colFarmer', 'colPhone', 'colWeight', 'colSacks', 'colRent', 'colDate'].map(k => cell(t(k))).join(',');
+    const csv = [head]
       .concat(lots.map(l => [l.id, label(l), l.farmer, l.phone, l.weight, sacks(l), rent(l).toFixed(2), l.date].map(cell).join(',')))
       .join('\n');
     const a = document.createElement('a');
@@ -400,10 +485,10 @@
   });
 
   // ---------- theme ----------
-  function setTheme(t) {
-    document.documentElement.dataset.theme = t;
-    $('themeBtn').textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
-    try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  function setTheme(th) {
+    document.documentElement.dataset.theme = th;
+    $('themeBtn').textContent = th === 'dark' ? t('light') : t('dark');
+    try { localStorage.setItem(THEME_KEY, th); } catch (e) {}
   }
   let saved = null;
   try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
@@ -415,7 +500,7 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  render();
+  applyLanguage();
 })();
 </script>
 </body>
