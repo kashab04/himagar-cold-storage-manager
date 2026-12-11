@@ -14,7 +14,7 @@ Check crops in, calculate storage rent in BDT, search the inventory, and check l
 ## ⬇️ Download & Run
 
 1. Install **Java 17 or newer** (free: [adoptium.net](https://adoptium.net)).
-2. Download **`HimagarManager.jar`** from the [**Releases**](../../releases) page.
+2. Download **[`HimagarManager.jar`](https://github.com/kashab04/himagar-cold-storage-manager/raw/main/download/HimagarManager.jar)** (22 KB).
 3. Double-click the file to open the app.
    - On macOS, if it is blocked the first time: right-click the file → **Open** → **Open**.
    - Or run it from a terminal: `java -jar HimagarManager.jar`
