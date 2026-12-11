@@ -14,6 +14,17 @@ Available as a **web app** (phones and computers) and a **Java desktop app**.
 
 ---
 
+## ▶️ Run it (one command)
+
+```bash
+cd ~/Downloads/himagar-cold-storage-manager
+./run.sh
+```
+
+In VS Code you can also press **Cmd + Shift + B** (Windows: **Ctrl + Shift + B**). On Windows, double-click **`run.bat`**. Needs JDK 17+.
+
+---
+
 ## 🌐 Use it online (no install)
 
 **👉 [Open Himagar in your browser](https://kashab04.github.io/himagar-cold-storage-manager/)**

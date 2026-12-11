@@ -4,6 +4,7 @@ build-input/
 *.class
 .idea/
 *.iml
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 out/
 sources.txt

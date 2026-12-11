@@ -1,3 +1,15 @@
+/*
+ * HOW TO RUN THE APP
+ * ------------------
+ * Easiest: in VS Code press  Cmd + Shift + B  (Windows: Ctrl + Shift + B).
+ *
+ * Or copy these two lines into the VS Code terminal and press Enter:
+ *
+ *     cd ~/Downloads/himagar-cold-storage-manager
+ *     ./run.sh
+ *
+ * Windows: double-click run.bat in the project folder.
+ */
 package com.himagar.ui;
 
 import com.himagar.exception.CapacityExceededException;
